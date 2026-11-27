@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>(仮)家庭菜園ゲーム</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="game-container">
+
+    <div class="top-hud-wrapper">
+        <div class="level-hud">
+            <button class="profile-trigger" id="profile-trigger" type="button" aria-label="プロフィールを開く">
+                <div class="profile-avatar" id="profile-avatar" aria-hidden="true">👤</div>
+            </button>
+            <div class="level-badge" id="player-level">Lv.0</div>
+            <div class="exp-container"><div id="exp-fill" class="exp-bar-fill"></div></div>
+        </div>
+        <div class="game-title">(仮)家庭菜園ゲーム</div>
+        <div class="resource-hud">
+            <div class="top-hud"><span id="item-display">🧪 0個</span></div>
+            <div class="top-hud"><span id="coin-display">🪙 0</span></div>
+            <button class="btn-open-shop" onclick="openShop()" aria-label="ショップを開く">🛒 <span class="button-label">ショップ</span></button>
+        </div>
+        <button class="btn-open-settings" onclick="toggleSettings()" aria-label="設定を開く" aria-controls="settings-panel" aria-expanded="false">⚙ <span class="button-label">設定</span></button>
+    </div>
+
+    <aside id="settings-panel" class="settings-panel" aria-label="設定" aria-hidden="true">
+        <div class="settings-header">
+            <h2>設定</h2>
+            <button class="btn-close-settings" onclick="toggleSettings()" aria-label="設定を閉じる">✕</button>
+        </div>
+        <div class="settings-list">
+            <button class="settings-option" onclick="toggleSettingsSection('help-section', this)" aria-expanded="false">
+                <span>？ ゲームのヘルプ</span><span class="settings-arrow">›</span>
+            </button>
+            <div id="help-section" class="settings-detail" hidden>
+                水やりや肥料で植物を「種→芽→若葉→成樹→実り成樹」の順に育て、成長度が100%になると収穫できます。
+            </div>
+            <button class="settings-option" onclick="toggleSettingsSection('contact-section', this)" aria-expanded="false">
+                <span>✉ お問い合わせ</span><span class="settings-arrow">›</span>
+            </button>
+            <div id="contact-section" class="settings-detail" hidden>
+                ご意見や不具合は、制作者までお知らせください。
+            </div>
+            <button class="settings-option" onclick="toggleSettingsSection('about-section', this)" aria-expanded="false">
+                <span>ⓘ このゲームについて</span><span class="settings-arrow">›</span>
+            </button>
+            <div id="about-section" class="settings-detail" hidden>
+                家庭菜園ゲーム v4
+            </div>
+            <button class="settings-option" id="bgm-toggle" type="button" aria-pressed="true">
+                <span>🎵 BGM</span><span id="bgm-toggle-status" class="settings-toggle-status">ON</span>
+            </button>
+            <button class="settings-option" type="button" onclick="returnToTitleScreen()">
+                <span>↩ ゲームを終了してスタート画面に戻る</span>
+            </button>
+        </div>
+    </aside>
+
+    <audio id="bgm-audio" loop preload="auto">
+        <source src="music/BGM1.ogg" type="audio/ogg">
+        <source src="music/BGM1.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="mission-panel">
+        <h4>📋 今日のやること</h4>
+        <div class="mission-item" id="mission-water">💧 水やり (0 / 3)</div>
+        <div class="mission-item" id="mission-item">🧪 栄養剤 (0 / 1)</div>
+    </div>
+
+    <!-- 植物エリア -->
+    <div class="plant-stage-area">
+        <img id="plant-visual" src="image/seed_tomato.png" alt="植物">
+    </div>
+
+    <div class="status-panel">
+        <div class="status-top">
+            <h3 id="plant-name-display">🍅 トマト栽培</h3>
+            <!-- ✅ 状態プレート：パネル内に移動し常に見える -->
+            <div id="plant-status">状態：種</div>
+        </div>
+
+        <div class="meter-container">
+            <div class="meter-label">
+                <span>水分量 (<span id="water-text-percent">30%</span>)</span>
+            </div>
+            <div class="meter-bar-bg"><div id="water-fill" class="meter-bar-fill" style="width:30%"></div></div>
+            <div id="water-status-msg"></div>
+        </div>
+
+        <!-- 根腐れインジケーター -->
+        <div id="root-rot-panel">
+            <div class="rr-header">
+                <span>🍂 根腐れ発生中！</span>
+                <span>深刻度: <span id="rr-severity">0</span>%</span>
+            </div>
+            <div class="rr-bar-bg"><div id="rr-bar-fill" class="rr-bar-fill"></div></div>
+            <div class="rr-desc">放置すると枯死します。対処ボタンを押してください。</div>
+        </div>
+
+        <div class="meter-container">
+            <div class="meter-label">
+                <span>成長度 (<span id="growth-text-percent">0%</span>)</span>
+                <span id="buff-badge" style="display:none;color:#ff9800;font-size:11px;font-weight:bold">🔥2倍中!</span>
+            </div>
+            <div class="meter-bar-bg"><div id="growth-fill" class="meter-bar-fill" style="width:0%"></div></div>
+        </div>
+    </div>
+
+    <div id="tutorial-guide" class="tutorial-guide" aria-live="polite" hidden>
+        <div class="tutorial-dialogue">
+            <div class="tutorial-guide-heading">🌱 はじめての栽培</div>
+            <div id="tutorial-instruction"></div>
+            <div class="tutorial-water-tip">水やりは多すぎても、少なすぎてもダメです。いいバランスに水やりをするのが一番です。</div>
+            <div id="tutorial-countdown"></div>
+            <div class="tutorial-mode-note">チュートリアル中は経験値とミッションは進みません。</div>
+        </div>
+        <div class="tutorial-farmer" aria-hidden="true">🧑‍🌾</div>
+    </div>
+
+    <div id="seed-choice-panel" class="seed-choice-panel"></div>
+
+    <div class="bottom-control-area">
+        <div id="action-left-zone"></div>
+        <div id="action-right-zone"></div>
+    </div>
+</div>
+
+<div id="result-screen" class="game-screen-overlay" role="dialog" aria-modal="true" aria-labelledby="result-screen-title" aria-hidden="true">
+    <div class="game-screen-card">
+        <div class="game-screen-icon" aria-hidden="true">🌿</div>
+        <h1 id="result-screen-title"></h1>
+        <p id="result-screen-message"></p>
+        <button id="result-screen-button" class="game-screen-button" onclick="continueAfterResult()">続ける</button>
+        <button id="gameover-retry-button" class="game-screen-button" onclick="restartFromMidpoint()" hidden>やり直し</button>
+    </div>
+</div>
+
+<!-- 🛒 ショップモーダル -->
+<div id="shop-modal">
+    <div class="shop-box">
+        <div class="shop-header">
+            <h2>🛒 ショップ</h2>
+            <span class="shop-coin-balance" id="shop-coin-display">🪙 0</span>
+            <button class="btn-close-shop" onclick="closeShop()">✕</button>
+        </div>
+        <div class="shop-section-title">🧰 道具</div>
+        <div class="shop-items" id="shop-tools"></div>
+        <div class="shop-section-title">🌱 種 <span style="font-size:10px;color:#aaa;text-transform:none;letter-spacing:0">(※ 一部仮画像)</span></div>
+        <div class="shop-items" id="shop-seeds"></div>
+    </div>
+</div>
+<div id="notification-container"></div>
+
+<div id="profile-modal" class="profile-modal hidden" role="dialog" aria-modal="true" aria-labelledby="profile-title">
+    <div class="profile-card">
+        <div class="profile-header">
+            <h2 id="profile-title">プロフィール</h2>
+            <button class="profile-close-btn" id="profile-close" type="button" aria-label="プロフィールを閉じる">✕</button>
+        </div>
+
+        <div class="profile-body">
+            <div class="profile-preview-box">
+                <div class="profile-preview" id="profile-preview">👤</div>
+            </div>
+
+            <div class="profile-avatar-picker" id="profile-avatar-picker">
+                <button class="avatar-choice active" type="button" data-avatar="👤">👤</button>
+                <button class="avatar-choice" type="button" data-avatar="🌱">🌱</button>
+                <button class="avatar-choice" type="button" data-avatar="🧑‍🌾">🧑‍🌾</button>
+                <button class="avatar-choice" type="button" data-avatar="👩‍🌾">👩‍🌾</button>
+                <button class="avatar-choice" type="button" data-avatar="🧑‍💻">🧑‍💻</button>
+                <button class="avatar-choice" type="button" data-avatar="🌼">🌼</button>
+                <button class="avatar-choice" type="button" data-avatar="🍅">🍅</button>
+                <button class="avatar-choice" type="button" data-avatar="🐰">🐰</button>
+            </div>
+
+            <div class="profile-upload-row">
+                <label class="profile-upload-btn" for="profile-photo-input">写真を追加</label>
+                <input id="profile-photo-input" type="file" accept="image/*" hidden>
+                <button class="profile-clear-photo" id="profile-clear-photo" type="button">写真削除</button>
+            </div>
+
+            <label class="profile-label" for="profile-nickname">ユーザーネーム</label>
+            <input id="profile-nickname" type="text" maxlength="10" placeholder="プレイヤー">
+
+            <div class="profile-actions">
+                <button class="profile-btn secondary" id="profile-cancel" type="button">キャンセル</button>
+                <button class="profile-btn primary" id="profile-save" type="button">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/supabase-client.js"></script>
+<script src="js/cloud-save.js"></script>
+<script src="js/script.js"></script>
+</body>
+</html>

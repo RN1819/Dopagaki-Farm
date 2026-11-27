@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#a9dcff">
+<title>ぼくの家庭菜園</title>
+<link rel="stylesheet" href="css/start.css">
+</head>
+<body>
+<main class="title-screen">
+    <div class="sun" aria-hidden="true"></div>
+    <div class="cloud cloud-one" aria-hidden="true"></div>
+    <div class="cloud cloud-two" aria-hidden="true"></div>
+    <div class="leaf-cluster leaf-cluster-left" aria-hidden="true">🌿</div>
+    <div class="leaf-cluster leaf-cluster-right" aria-hidden="true">🌿</div>
+
+    <header class="title-sign">
+        <span class="sign-sprout" aria-hidden="true">🌱</span>
+        <h1>ぼくの<br class="mobile-break">家庭菜園</h1>
+        <p>育てて、収穫して、楽しもう！</p>
+        <span class="sign-tomato" aria-hidden="true">🍅</span>
+    </header>
+
+    <div class="garden-landscape" aria-hidden="true">
+        <div class="distant-hill"></div>
+        <div class="garden-fence"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="farmer">🧑‍🌾</div>
+        <div class="watering-can">🚿</div>
+        <img class="garden-plant plant-left" src="image/adult_tomato.png" alt="">
+        <img class="garden-plant plant-right" src="image/adult_tomato.png" alt="">
+        <div class="garden-bed">
+            <span>🌱</span><span>🌿</span><span>🌱</span><span>🌿</span><span>🌱</span>
+        </div>
+        <div class="flower flower-one">🌼</div>
+        <div class="flower flower-two">🌼</div>
+    </div>
+
+    <nav class="start-menu" aria-label="タイトルメニュー">
+        <button class="account-open-button" id="account-open" type="button" aria-expanded="false" aria-controls="account-box">
+            ☁️ データ引き継ぎ・ログイン
+        </button>
+        <a class="menu-button primary-button" id="new-game-link" href="index.html">
+            <span aria-hidden="true">🌱</span> ゲームスタート
+        </a>
+        <a class="menu-button secondary-button" id="continue-link" href="index.html?mode=continue" hidden>
+            <span aria-hidden="true">▶</span>
+            <span>つづきから<small>保存した進捗から再開</small></span>
+        </a>
+        <button class="menu-button secondary-button" id="how-to-open" type="button">
+            <span aria-hidden="true">📖</span> あそびかた
+        </button>
+    </nav>
+
+    <footer class="title-footer">毎日のお世話で、おいしい野菜を育てよう！</footer>
+</main>
+
+<dialog class="how-to-dialog" id="how-to-dialog" aria-labelledby="how-to-title">
+    <div class="dialog-heading">
+        <h2 id="how-to-title">あそびかた</h2>
+        <button class="dialog-close" id="how-to-close" type="button" aria-label="閉じる">✕</button>
+    </div>
+    <ol>
+        <li>種を植えて、植物を育てましょう。</li>
+        <li>水やりで水分を保ち、成長度100%を目指します。</li>
+        <li>育った植物を収穫すると、コインや経験値を獲得できます。</li>
+        <li>ショップで新しい種や道具を手に入れましょう。</li>
+    </ol>
+    <button class="dialog-ok" id="how-to-ok" type="button">わかった！</button>
+</dialog>
+
+<button class="account-overlay" id="account-overlay" type="button" aria-label="アカウント画面を閉じる" hidden></button>
+<section class="account-box" id="account-box" aria-label="データ引き継ぎ・ログイン">
+    <button class="account-close" id="account-close" type="button" aria-label="閉じる">✕</button>
+    <div id="auth-form">
+        <p class="account-status">☁️ データ引き継ぎ・ログイン</p>
+        <input type="text" id="player-id-input" placeholder="好きなID（半角英数字3〜20文字）" autocomplete="username">
+        <input type="password" id="player-pw-input" placeholder="パスワード（6文字以上）" autocomplete="current-password">
+        <div class="account-actions">
+            <button type="button" class="account-btn btn-login" id="login-btn">ログイン</button>
+            <button type="button" class="account-btn btn-register" id="register-btn">新規ID作成</button>
+        </div>
+        <p class="account-note" id="account-note">※通常版と同じID・パスワードで引き継げます</p>
+    </div>
+    <div id="logged-in-info" hidden>
+        <p class="account-status">👤 プレイヤー：<span id="current-player-name"></span></p>
+        <button type="button" class="account-btn btn-logout" id="logout-btn">ログアウト</button>
+    </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/supabase-client.js"></script>
+<script src="js/cloud-save.js"></script>
+<script src="js/start.js"></script>
+</body>
+</html>
