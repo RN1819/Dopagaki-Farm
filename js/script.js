@@ -29,14 +29,14 @@ const SHOP_ITEMS = [
     },
     {
         id:'kumquat', category:'seed',
-        name:'金柑の種', emoji:'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjAiIGhlaWdodD0iMTQwIiB2aWV3Qm94PSIwIDAgMTIwIDE0MCI+CiAgPHJlY3Qgd2lkdGg9IjEyMCIgaGVpZ2h0PSIxNDAiIHJ4PSIxNCIgZmlsbD0iI2ZmZjhlMSIgb3BhY2l0eT0iMC44NSIvPgogIDx0ZXh0IHg9IjYwIiB5PSI4MCIgZm9udC1zaXplPSI2NCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+NijwvdGV4dD4KICA8dGV4dCB4PSI2MCIgeT0iMTI1IiBmb250LXNpemU9IjEwIiBmaWxsPSIjNTU1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiI+6YeR5p+RPC90ZXh0Pgo8L3N2Zz4=',
+        name:'金柑の種', emoji:'image/kinkan_seed_packet.png',
         price:100, levelReq:5,
         desc:'次の栽培で使用できます (収穫時150コイン)',
         onBuy(){ seedInventory.kumquat++; showNotification('🍊 金柑の種を購入しました！','success'); }
     },
     {
         id:'hime_apple', category:'seed',
-        name:'姫りんごの種', emoji:'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjAiIGhlaWdodD0iMTQwIiB2aWV3Qm94PSIwIDAgMTIwIDE0MCI+PHJlY3Qgd2lkdGg9IjEyMCIgaGVpZ2h0PSIxNDAiIHJ4PSIxNCIgZmlsbD0iI2ZjZTRlYyIgb3BhY2l0eT0iMC44NSIvPjx0ZXh0IHg9IjYwIiB5PSI4MCIgZm9udC1zaXplPSI2NCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSI+8J+NjjwvdGV4dD48dGV4dCB4PSI2MCIgeT0iMTI1IiBmb250LXNpemU9IjEwIiBmaWxsPSIjNTU1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiI+5aer44KK44KT44GUPC90ZXh0Pjwvc3ZnPg==',
+        name:'姫りんごの種', emoji:'image/hime_seed_packet.png',
         price:200, levelReq:8,
         desc:'次の栽培で使用できます (収穫時300コイン)',
         onBuy(){ seedInventory.hime_apple++; showNotification('🍎 姫りんごの種を購入しました！','success'); }
@@ -46,8 +46,8 @@ const SHOP_ITEMS = [
 const PLANT_TYPES = {
     tomato: { name:'トマト', image:'tomato', reward:50, waterDecay:10, growthPerSecond:1000 / 20 },
     blueberry: { name:'ブルーベリー', image:'blueberry', reward:80, waterDecay:14, growthPerSecond:1000 / 20 },
-    kumquat: { name:'金柑', image:'blueberry', reward:150, waterDecay:18, growthPerSecond:1000 / 20 },
-    hime_apple: { name:'姫りんご', image:'blueberry', reward:300, waterDecay:22, growthPerSecond:1000 / 20 }
+    kumquat: { name:'金柑', image:'kinkan', reward:150, waterDecay:18, growthPerSecond:1000 / 20 },
+    hime_apple: { name:'姫りんご', image:'hime', reward:300, waterDecay:22, growthPerSecond:1000 / 20 }
 };
 
 const FRUITING_STAGE = '実り成樹';
@@ -65,6 +65,20 @@ const STAGE_IMAGES = {
         '若葉': 'image/sapling_tomato.png',
         '成樹': 'image/adult_tomato.png',
         [FRUITING_STAGE]: 'image/tomato.png'
+    },
+    kinkan: {
+        '種': 'image/seed_kinkan.png',
+        '芽': 'image/sprout_kinkan.png',
+        '若葉': 'image/sapling_kinkan.png',
+        '成樹': 'image/adult_kinkan.png',
+        [FRUITING_STAGE]: 'image/kinkan.png'
+    },
+    hime: {
+        '種': 'image/seed_hime.png',
+        '芽': 'image/sprout_hime.png',
+        '若葉': 'image/sapling_hime.png',
+        '成樹': 'image/adult_hime.png',
+        [FRUITING_STAGE]: 'image/hime.png'
     }
 };
 const WITHERED_STAGE_IMAGES = {
@@ -77,6 +91,16 @@ const WITHERED_STAGE_IMAGES = {
         '芽': 'image/dead1_tomato.png',
         '若葉': 'image/dead2_tomato.png',
         '成樹': 'image/dead3_tomato.png'
+    },
+    kinkan: {
+        '芽': 'image/dead1_kinkan.png',
+        '若葉': 'image/dead2_kinkan.png',
+        '成樹': 'image/dead3_kinkan.png'
+    },
+    hime: {
+        '芽': 'image/dead1_hime.png',
+        '若葉': 'image/dead2_hime.png',
+        '成樹': 'image/dead3_hime.png'
     }
 };
 const TUTORIAL_DURATION_SECONDS = 10;
