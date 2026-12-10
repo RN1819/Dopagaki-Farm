@@ -7,6 +7,9 @@ html,body {
     font-family:"Helvetica Neue",Arial,sans-serif;
     background:#f0f7f4
 }
+button {
+    touch-action:manipulation
+}
 #game-container {
     position:relative;
     width:100%;
@@ -672,6 +675,16 @@ html,body {
 .btn-seed-choice:active {
     transform:translateY(2px)
 }
+.btn-seed-choice.tutorial-seed-target {
+    outline:3px solid rgba(255,190,35,.85);
+    outline-offset:3px;
+    animation:tutorialSeedPulse 1s ease-in-out infinite
+}
+@keyframes tutorialSeedPulse {
+    50% {
+        box-shadow:0 0 0 5px rgba(255,190,35,.3)
+    }
+}
 .btn-seed-choice:disabled {
     background:#eee;
     border-color:#ccc;
@@ -717,6 +730,15 @@ html,body {
 }
 #water-fill {
     background:linear-gradient(90deg,#66b3ff,#3399ff)
+}
+#water-fill.water-level-dry {
+    background:linear-gradient(90deg,#ffd166,#f39c12)
+}
+#water-fill.water-level-overwater {
+    background:linear-gradient(90deg,#ff8a80,#e53935)
+}
+#water-fill.water-level-critical {
+    background:linear-gradient(90deg,#ef5350,#b71c1c)
 }
 #growth-fill {
     background:linear-gradient(90deg,#99dd55,#66bb33)
@@ -816,7 +838,6 @@ button.btn-water {
     width:80px;
     height:80px;
     border-radius:50%!important;
-    touch-action:manipulation;
     background:#3399ff;
     color:white;
     font-size:12px;
@@ -1380,8 +1401,7 @@ button.btn-water {
     color:white;
     font-size:16px;
     font-weight:bold;
-    cursor:pointer;
-    touch-action:manipulation
+    cursor:pointer
 }
 .game-screen-button:active {
     transform:translateY(3px);

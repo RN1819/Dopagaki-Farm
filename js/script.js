@@ -138,7 +138,7 @@ const WITHERED_STAGE_IMAGES = {
         '成樹': 'image/dead3_pine.png'
     }
 };
-const TUTORIAL_DURATION_SECONDS = 10;
+const TUTORIAL_DURATION_SECONDS = 15;
 const DRY_TIMEOUT_SECONDS = 5;
 const TUTORIAL_WATER_DECAY_PER_SECOND = 0.95;
 
@@ -587,6 +587,13 @@ function toggleSettingsSection(sectionId, button){
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 function updateWaterStatusMsg(pct){
     const element = document.getElementById('water-status-msg');
+    const fill = document.getElementById('water-fill');
+    let waterLevel = 'ok';
+    if (pct <= 0) waterLevel = 'critical';
+    else if (pct > 80) waterLevel = 'overwater';
+    else if (pct < 20) waterLevel = 'dry';
+
+    if (fill) fill.className = 'meter-bar-fill water-level-' + waterLevel;
     if (!element) return;
 
     if (stage === '枯死' || stage === FRUITING_STAGE) {
@@ -649,22 +656,22 @@ function updateUI(){
         tutorialGuide.dataset.step = tutorialStep;
         if (tutorialActive && instruction && countdown) {
             if (tutorialStep === 'plant') {
-                instruction.textContent = '1/3 トマトの種を選んで植えましょう。';
+                instruction.textContent = '1/4 トマトの種を選んで植えましょう。';
                 countdown.textContent = '';
                 if (waterTip) waterTip.hidden = true;
                 if (modeNote) modeNote.hidden = false;
             } else if (tutorialStep === 'water') {
-                instruction.textContent = '2/3 光っている水やりボタンを押しましょう。';
+                instruction.textContent = '2/4 光っている水やりボタンを押しましょう。';
                 countdown.textContent = '';
                 if (waterTip) waterTip.hidden = false;
                 if (modeNote) modeNote.hidden = true;
             } else if (tutorialStep === 'growing') {
-                instruction.textContent = '成長中。水分を確認して、必要なら水やり。';
+                instruction.textContent = '3/4 成長中。水分を確認し、20%未満なら水やりしましょう。';
                 countdown.textContent = '収穫まで ' + tutorialSecondsRemaining + '秒';
-                if (waterTip) waterTip.hidden = true;
+                if (waterTip) waterTip.hidden = false;
                 if (modeNote) modeNote.hidden = true;
             } else {
-                instruction.textContent = '収穫して20コインを受け取りましょう。';
+                instruction.textContent = '4/4 収穫して20コインを受け取りましょう。';
                 countdown.textContent = '';
                 if (waterTip) waterTip.hidden = true;
                 if (modeNote) modeNote.hidden = true;
@@ -752,8 +759,10 @@ function updateUI(){
             choicePanel.innerHTML = '';
         } else if (choices.length > 0) {
             choicePanel.innerHTML =
-                '<div class="seed-choice-title">植える種を選んでください</div><div class="seed-choice-list">'+
-                choices.map(id=>'<button class="btn-seed-choice" onclick="plantSeed(\''+id+'\')">'+PLANT_TYPES[id].name+' ('+seedInventory[id]+'個)</button>').join('')+
+                '<div class="seed-choice-title">植える種を選んでください</div><div class="seed-choice-list seed-choice-count-'+choices.length+'">'+
+                choices.map(id=>'<button class="btn-seed-choice'
+                    + (tutorialActive && tutorialStep === 'plant' && id === 'tomato' ? ' tutorial-seed-target' : '')
+                    + '" onclick="plantSeed(\''+id+'\')">'+PLANT_TYPES[id].name+' ('+seedInventory[id]+'個)</button>').join('')+
                 '</div>';
         } else {
             choicePanel.innerHTML =
@@ -938,11 +947,14 @@ function harvestPlant(){
         if (tutorialStep !== 'harvest' || stage !== FRUITING_STAGE) return;
         coins += 20;
         tutorialActive = false;
-        showNotification('🎉 チュートリアル完了！報酬20コインを獲得しました！', 'success');
         resetGame();
         canChooseSeed = true;
         updateUI();
-        showRoundResult('収穫成功！', 'チュートリアル完了！20コインを獲得しました。');
+        showRoundResult(
+            'チュートリアル完了！',
+            '20コインを獲得しました。次はショップで種を買い、栽培を始めましょう。',
+            '栽培を始める'
+        );
         return;
     }
 
@@ -1004,7 +1016,7 @@ function canContinueGame(){
     return hasSeeds || canBuySeeds;
 }
 
-function showRoundResult(title, message){
+function showRoundResult(title, message, buttonLabel){
     if (!canContinueGame()) {
         showGameOver(message + ' 次の種を買うコインがなく、続けられません。');
         return;
@@ -1013,7 +1025,9 @@ function showRoundResult(title, message){
     const resultScreen = document.getElementById('result-screen');
     document.getElementById('result-screen-title').textContent = title;
     document.getElementById('result-screen-message').textContent = message;
-    document.getElementById('result-screen-button').hidden = false;
+    const resultButton = document.getElementById('result-screen-button');
+    resultButton.textContent = buttonLabel || '続ける';
+    resultButton.hidden = false;
     document.getElementById('gameover-retry-button').hidden = true;
     resultScreen.setAttribute('aria-hidden', 'false');
     resultScreen.classList.add('is-visible');
