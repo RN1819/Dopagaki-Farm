@@ -610,36 +610,53 @@ html,body {
 }
 .seed-choice-panel {
     position:absolute;
-    bottom:250px;
+    bottom:142px;
     left:50%;
     transform:translateX(-50%);
     width:90%;
     max-width:360px;
+    height:180px;
     display:none;
-    background:rgba(255,255,255,0.96);
-    padding:10px 12px;
+    background:#fff;
+    padding:11px 16px;
     border-radius:14px;
     box-shadow:0 6px 16px rgba(0,0,0,0.14);
     z-index:16;
     box-sizing:border-box
 }
 .seed-choice-panel.is-visible {
-    display:block
-}
-#game-container.tutorial-active .seed-choice-panel {
-    bottom:302px
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) auto minmax(0,1fr)
 }
 .seed-choice-title {
+    grid-row:1;
+    align-self:center;
+    transform:translateY(-5.5px);
     font-size:12px;
     font-weight:bold;
     color:#4a5d4e;
     text-align:center;
-    margin-bottom:7px
+    margin:0
 }
 .seed-choice-list {
+    grid-row:2;
+    align-self:center;
     display:grid;
-    grid-template-columns:repeat(2,1fr);
-    gap:7px
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    align-content:center;
+    gap:7px;
+    min-height:0;
+    overflow-y:auto
+}
+.seed-choice-list.seed-choice-count-1 {
+    grid-template-columns:minmax(0,50%);
+    justify-content:center
+}
+.seed-choice-list.seed-choice-count-3 > .btn-seed-choice:nth-child(3) {
+    grid-column:1 / -1;
+    width:calc(50% - 3.5px);
+    justify-self:center
 }
 .btn-seed-choice {
     min-height:34px;
@@ -1296,9 +1313,6 @@ button.btn-water {
     }
     .plant-stage-area {
         bottom:43%
-    }
-    .seed-choice-panel {
-        bottom:246px
     }
 }
 
