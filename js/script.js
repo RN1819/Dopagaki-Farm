@@ -2,6 +2,14 @@
 //  🛒 ショップ定義
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 const FERTILIZER_EFFECT_SECONDS = 5;
+const SUPER_FERTILIZER_EFFECT_SECONDS = 3;
+const SUPER_FERTILIZER_ICON = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="140" viewBox="0 0 120 140">'
+    + '<rect width="120" height="140" rx="14" fill="#fff3e0"/>'
+    + '<text x="60" y="82" font-size="62" text-anchor="middle">✨</text>'
+    + '<text x="60" y="125" font-size="10" text-anchor="middle" fill="#555">スーパー栄養剤</text>'
+    + '</svg>'
+);
 
 const SHOP_ITEMS = [
     // ── 道具 ──
@@ -11,6 +19,13 @@ const SHOP_ITEMS = [
         price:20, levelReq:1,
         desc:'5秒間、成長速度が2倍になります',
         onBuy(){ fertilizerCount++; showNotification('🧪 肥料を購入しました！','success'); }
+    },
+    {
+        id:'super_fertilizer', category:'tool',
+        name:'スーパー栄養剤', emoji:SUPER_FERTILIZER_ICON,
+        price:150, levelReq:1,
+        desc:'3秒間、成長速度が4倍になります',
+        onBuy(){ superFertilizerCount++; showNotification('✨ スーパー栄養剤を購入しました！','success'); }
     },
     // ── 種 ──
     {
@@ -41,13 +56,21 @@ const SHOP_ITEMS = [
         desc:'次の栽培で使用できます (収穫時300コイン)',
         onBuy(){ seedInventory.hime_apple++; showNotification('🍎 姫りんごの種を購入しました！','success'); }
     },
+    {
+        id:'pineapple', category:'seed',
+        name:'パイナップルの種', emoji:'image/pine_seed_packet.png',
+        price:500, levelReq:50,
+        desc:'次の栽培で使用できます (収穫時700コイン)',
+        onBuy(){ seedInventory.pineapple++; showNotification('🍍 パイナップルの種を購入しました！','success'); }
+    },
 ];
 
 const PLANT_TYPES = {
     tomato: { name:'トマト', image:'tomato', reward:50, waterDecay:10, growthPerSecond:1000 / 20 },
     blueberry: { name:'ブルーベリー', image:'blueberry', reward:80, waterDecay:14, growthPerSecond:1000 / 20 },
     kumquat: { name:'金柑', image:'kinkan', reward:150, waterDecay:18, growthPerSecond:1000 / 20 },
-    hime_apple: { name:'姫りんご', image:'hime', reward:300, waterDecay:22, growthPerSecond:1000 / 20 }
+    hime_apple: { name:'姫りんご', image:'hime', reward:300, waterDecay:22, growthPerSecond:1000 / 20 },
+    pineapple: { name:'パイナップル', image:'pine', reward:700, waterDecay:22, growthPerSecond:1000 / 60 }
 };
 
 const FRUITING_STAGE = '実り成樹';
@@ -79,6 +102,13 @@ const STAGE_IMAGES = {
         '若葉': 'image/sapling_hime.png',
         '成樹': 'image/adult_hime.png',
         [FRUITING_STAGE]: 'image/hime.png'
+    },
+    pine: {
+        '種': 'image/seed_pine.png',
+        '芽': 'image/sprout_pine.png',
+        '若葉': 'image/sapling_pine.png',
+        '成樹': 'image/adult_ppine.png',
+        [FRUITING_STAGE]: 'image/pine.png'
     }
 };
 const WITHERED_STAGE_IMAGES = {
@@ -101,6 +131,11 @@ const WITHERED_STAGE_IMAGES = {
         '芽': 'image/dead1_hime.png',
         '若葉': 'image/dead2_hime.png',
         '成樹': 'image/dead3_hime.png'
+    },
+    pine: {
+        '芽': 'image/dead1_pine.png',
+        '若葉': 'image/dead2_pine.png',
+        '成樹': 'image/dead3_pine.png'
     }
 };
 const TUTORIAL_DURATION_SECONDS = 10;
@@ -116,7 +151,9 @@ let stage = '種';
 let gameActive = true;
 let coins = 0;
 let fertilizerCount = 0;
+let superFertilizerCount = 0;
 let fertilizerTimer = 0;
+let fertilizerPower = 0;
 let fertilizerCooldown = 0;
 let playerLevel = 0;
 let playerExp = 0;
@@ -133,7 +170,7 @@ let missionWaterCount = 0;
 let missionItemCount = 0;
 let waterMissionClaimed = false, itemMissionClaimed = false;
 // 種インベントリ
-let seedInventory = { tomato:1, blueberry:0, kumquat:0, hime_apple:0 };
+let seedInventory = { tomato:1, blueberry:0, kumquat:0, hime_apple:0, pineapple:0 };
 let currentPlantId = 'tomato';
 let canChooseSeed = true;
 
@@ -218,7 +255,8 @@ function isValidProgress(progress){
         Number.isFinite(value) && value >= min && value <= max;
     const validSeedInventory = progress.seedInventory
         && Object.keys(PLANT_TYPES).every(id =>
-            Number.isInteger(progress.seedInventory[id]) && progress.seedInventory[id] >= 0
+            (id === 'pineapple' && progress.seedInventory[id] === undefined)
+            || (Number.isInteger(progress.seedInventory[id]) && progress.seedInventory[id] >= 0)
         );
     const validStages = ['種', '芽', '若葉', '成樹', FRUITING_STAGE, '枯死'];
 
@@ -238,7 +276,12 @@ function isValidProgress(progress){
         && isInRange(progress.growth, 0, 1000)
         && isInRange(progress.coins, 0, Number.MAX_SAFE_INTEGER)
         && isInRange(progress.fertilizerCount, 0, Number.MAX_SAFE_INTEGER)
+        && (progress.superFertilizerCount === undefined
+            || isInRange(progress.superFertilizerCount, 0, Number.MAX_SAFE_INTEGER))
         && isInRange(progress.fertilizerTimer, 0, FERTILIZER_EFFECT_SECONDS)
+        && (progress.fertilizerPower === undefined
+            || ([0, 2, 4].includes(progress.fertilizerPower)
+                && ((progress.fertilizerTimer === 0) === (progress.fertilizerPower === 0))))
         && isInRange(progress.fertilizerCooldown, 0, 10)
         && isInRange(progress.playerLevel, 0, Number.MAX_SAFE_INTEGER)
         && isInRange(progress.playerExp, 0, expNeeded)
@@ -268,7 +311,9 @@ function saveProgress(){
         gameActive,
         coins,
         fertilizerCount,
+        superFertilizerCount,
         fertilizerTimer,
+        fertilizerPower,
         fertilizerCooldown,
         playerLevel,
         playerExp,
@@ -327,7 +372,9 @@ function restoreProgress(){
     gameActive = progress.gameActive;
     coins = progress.coins;
     fertilizerCount = progress.fertilizerCount;
+    superFertilizerCount = progress.superFertilizerCount || 0;
     fertilizerTimer = progress.fertilizerTimer;
+    fertilizerPower = progress.fertilizerPower || (fertilizerTimer > 0 ? 2 : 0);
     fertilizerCooldown = progress.fertilizerCooldown;
     playerLevel = progress.playerLevel;
     playerExp = progress.playerExp;
@@ -341,7 +388,7 @@ function restoreProgress(){
     missionItemCount = progress.missionItemCount;
     waterMissionClaimed = progress.waterMissionClaimed;
     itemMissionClaimed = progress.itemMissionClaimed;
-    seedInventory = { ...progress.seedInventory };
+    seedInventory = { tomato:0, blueberry:0, kumquat:0, hime_apple:0, pineapple:0, ...progress.seedInventory };
     currentPlantId = progress.currentPlantId;
     canChooseSeed = progress.canChooseSeed;
     if (typeof progress.bgmEnabled === 'boolean') {
@@ -579,7 +626,8 @@ function updateUI(){
     const coinBalance = '🪙 ' + coins;
     document.getElementById('coin-display').innerText = coinBalance;
     document.getElementById('shop-coin-display').innerText = coinBalance;
-    document.getElementById('item-display').innerText = '🧪 ' + fertilizerCount + '個';
+    document.getElementById('item-display').innerText =
+        '🧪 ' + fertilizerCount + '個 / ✨ ' + superFertilizerCount + '個';
     document.getElementById('player-level').innerText = 'Lv.' + playerLevel;
     document.getElementById('exp-fill').style.width = (playerExp / expNeeded) * 100 + '%';
 
@@ -631,7 +679,7 @@ function updateUI(){
     if (bb) {
         if (fertilizerTimer > 0) {
             bb.style.display = 'inline-block';
-            bb.innerText = '🔥2倍中(' + fertilizerTimer + '秒)';
+            bb.innerText = '🔥' + fertilizerPower + '倍中(' + fertilizerTimer + '秒)';
         } else {
             bb.style.display = 'none';
         }
@@ -742,7 +790,11 @@ function updateUI(){
             : '';
         rightMarkup = tutorialActive ? '' : '<button class="btn-item" onclick="useFertilizer()" '
             + (fertilizerCount <= 0 || fertilizerCooldown > 0 || !gameActive || canChooseSeed ? 'disabled' : '')
-            + '>🧪 肥料を使う'
+            + '>🧪 肥料を使う (' + fertilizerCount + '個)'
+            + (fertilizerCooldown > 0 ? ' (あと' + fertilizerCooldown + '秒)' : '')
+            + '</button><button class="btn-item" onclick="useSuperFertilizer()" '
+            + (superFertilizerCount <= 0 || fertilizerCooldown > 0 || !gameActive || canChooseSeed ? 'disabled' : '')
+            + '>✨ スーパー栄養剤を使う (' + superFertilizerCount + '個)'
             + (fertilizerCooldown > 0 ? ' (あと' + fertilizerCooldown + '秒)' : '')
             + '</button>' + treat;
     }
@@ -829,7 +881,7 @@ function giveWater(){
     }
     updateUI();
 }
-function useFertilizer(){
+function useFertilizer(isSuperFertilizer){
     if (tutorialActive) return;
     if (!gameActive || canChooseSeed || stage === FRUITING_STAGE || stage === '枯死') return;
 
@@ -839,17 +891,32 @@ function useFertilizer(){
         return;
     }
 
-    if (fertilizerCount > 0) {
-        fertilizerCount--;
-        fertilizerTimer = FERTILIZER_EFFECT_SECONDS;
+    const inventoryCount = isSuperFertilizer ? superFertilizerCount : fertilizerCount;
+    if (inventoryCount > 0) {
+        if (isSuperFertilizer) {
+            superFertilizerCount--;
+            fertilizerTimer = SUPER_FERTILIZER_EFFECT_SECONDS;
+            fertilizerPower = 4;
+            showNotification('✨ スーパー栄養剤を使用！3秒間成長4倍！', 'success');
+        } else {
+            fertilizerCount--;
+            fertilizerTimer = FERTILIZER_EFFECT_SECONDS;
+            fertilizerPower = 2;
+            showNotification('🧪 肥料を使用！5秒間成長2倍！', 'success');
+        }
         fertilizerCooldown = 10;
-        showNotification('🧪 肥料を使用！5秒間成長2倍！', 'success');
         if (missionItemCount < 1) missionItemCount++;
         checkMissions();
     } else {
-        showNotification('❌ 肥料がありません！', 'warning');
+        showNotification(
+            isSuperFertilizer ? '❌ スーパー栄養剤がありません！' : '❌ 肥料がありません！',
+            'warning'
+        );
     }
     updateUI();
+}
+function useSuperFertilizer(){
+    useFertilizer(true);
 }
 function treatRootRot(){
     if (!rootRot) return;
@@ -895,6 +962,7 @@ function resetGame(){
     gameActive = true;
     dryTimer = DRY_TIMEOUT_SECONDS;
     fertilizerTimer = 0;
+    fertilizerPower = 0;
     rootRot = false;
     rootRotSeverity = 0;
     updateUI();
@@ -986,7 +1054,9 @@ function restartFromMidpoint(){
     tutorialSecondsRemaining = TUTORIAL_DURATION_SECONDS;
     coins = 20;
     fertilizerCount = 0;
+    superFertilizerCount = 0;
     fertilizerTimer = 0;
+    fertilizerPower = 0;
     fertilizerCooldown = 0;
     playerLevel = 0;
     playerExp = 0;
@@ -994,7 +1064,7 @@ function restartFromMidpoint(){
     missionItemCount = 0;
     waterMissionClaimed = false;
     itemMissionClaimed = false;
-    seedInventory = { tomato:0, blueberry:0, kumquat:0, hime_apple:0 };
+    seedInventory = { tomato:0, blueberry:0, kumquat:0, hime_apple:0, pineapple:0 };
     currentPlantId = 'tomato';
     canChooseSeed = true;
     resetGame();
@@ -1104,7 +1174,7 @@ function gameTick(){
     let growthAmount = rootRot
         ? 0
         : water <= 0 ? plantType.growthPerSecond / 3 : plantType.growthPerSecond;
-    if (fertilizerTimer > 0) growthAmount *= 2;
+    if (fertilizerTimer > 0) growthAmount *= fertilizerPower;
     const previousStage = stage;
     growth += growthAmount;
     if (growth >= 1000 - 1e-9) growth = 1000;
@@ -1125,7 +1195,10 @@ function gameTick(){
     if (stage !== previousStage && stage !== FRUITING_STAGE) {
         showNotification('🌱 「' + stage + '」に育ちました！', 'success');
     }
-    if (fertilizerTimer > 0) fertilizerTimer--;
+    if (fertilizerTimer > 0) {
+        fertilizerTimer--;
+        if (fertilizerTimer === 0) fertilizerPower = 0;
+    }
     updateUI();
 }
 
