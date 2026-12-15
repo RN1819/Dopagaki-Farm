@@ -248,6 +248,36 @@ button {
     line-height:1.6;
     border-bottom:1px solid #edf1ec
 }
+.background-progress {
+    margin-bottom:8px;
+    color:#52655a;
+    font-weight:bold
+}
+.background-choice-list {
+    display:grid;
+    gap:6px
+}
+.background-choice {
+    width:100%;
+    padding:7px 8px;
+    border:1px solid #cbdcc4;
+    border-radius:6px;
+    background:#f7faf4;
+    color:#394b42;
+    font-size:11px;
+    text-align:left;
+    cursor:pointer
+}
+.background-choice[aria-pressed="true"] {
+    border-color:#57964f;
+    background:#e9f4e5;
+    font-weight:bold
+}
+.background-choice:disabled {
+    color:#89928b;
+    cursor:not-allowed;
+    opacity:.72
+}
 .btn-open-shop:active {
     transform:translateY(2px);
     box-shadow:0 2px 5px rgba(0,0,0,0.15)
@@ -488,7 +518,17 @@ button {
     object-position:center bottom;
     display:block;
     margin:0 auto;
-    transition:filter 0.3s ease
+    transition:filter 0.3s ease, transform 0.3s ease
+}
+#plant-visual.is-grown {
+    transform:scale(1.1);
+    transform-origin:center bottom
+}
+#plant-visual.is-grown.is-pineapple {
+    transform:scale(1.2)
+}
+#game-container.background-tropical .plant-stage-area {
+    bottom:22%
 }
 /* ── ステータスパネル（状態プレートをここに含める） ── */
 .status-panel {
@@ -498,12 +538,17 @@ button {
     transform:translateX(-50%);
     width:90%;
     max-width:360px;
-    background:rgba(255,255,255,0.93);
+    background:rgba(255,255,255,0.8);
     padding:11px 16px;
     border-radius:18px;
     box-shadow:0 8px 20px rgba(0,0,0,0.15);
     z-index:15;
     box-sizing:border-box
+}
+@media(min-width:761px) {
+    #game-container.background-tropical .status-panel {
+        bottom:114px
+    }
 }
 .status-top {
     display:flex;
@@ -1335,8 +1380,18 @@ button.btn-water {
     .plant-stage-area {
         bottom:43%
     }
+    #game-container.background-tropical .plant-stage-area {
+        bottom:18%
+    }
+    #game-container.background-tropical #plant-visual {
+        height:190px
+    }
 }
-
+@media(max-width:760px) and (orientation:portrait) {
+    #game-container.background-tropical .plant-stage-area {
+        bottom:32%
+    }
+}
 @media(max-width:360px) {
     .top-hud-wrapper {
         left:6px;

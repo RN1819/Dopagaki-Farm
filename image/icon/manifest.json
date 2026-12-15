@@ -1,0 +1,26 @@
+{
+  "name": "ぼくの家庭菜園",
+  "short_name": "家庭菜園",
+  "start_url": "../../start.html",
+  "display": "standalone",
+  "background_color": "#b3e3fa",
+  "theme_color": "#b3e3fa",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

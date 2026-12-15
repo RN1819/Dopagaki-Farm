@@ -3,8 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>(仮)家庭菜園ゲーム</title>
+<meta name="theme-color" content="#b3e3fa">
+<title>ボクの家庭菜園ゲーム</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="icon" type="image/x-icon" href="image/icon/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="image/icon/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="image/icon/apple-touch-icon.png">
+<link rel="manifest" href="image/icon/manifest.json">
 </head>
 <body>
 <div id="game-container">
@@ -53,6 +58,13 @@
             <button class="settings-option" id="bgm-toggle" type="button" aria-pressed="true">
                 <span>🎵 BGM</span><span id="bgm-toggle-status" class="settings-toggle-status">ON</span>
             </button>
+            <button class="settings-option" type="button" onclick="toggleSettingsSection('background-section', this)" aria-expanded="false" aria-controls="background-section">
+                <span>🖼️ 背景</span><span class="settings-arrow">›</span>
+            </button>
+            <div id="background-section" class="settings-detail" hidden>
+                <div id="background-progress" class="background-progress"></div>
+                <div id="background-choice-list" class="background-choice-list"></div>
+            </div>
             <button class="settings-option" type="button" onclick="returnToTitleScreen()">
                 <span>↩ ゲームを終了してスタート画面に戻る</span>
             </button>
@@ -75,7 +87,7 @@
         <img id="plant-visual" src="image/seed_tomato.png" alt="植物">
     </div>
 
-    <div class="status-panel">
+    <div class="status-panel" hidden>
         <div class="status-top">
             <h3 id="plant-name-display">🍅 トマト栽培</h3>
             <!-- ✅ 状態プレート：パネル内に移動し常に見える -->

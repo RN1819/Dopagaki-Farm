@@ -1,6 +1,7 @@
 (function () {
     const progressStorageKey = 'gardenGameProgress';
     const bgmStorageKey = 'dopagakiGardenGameBgm';
+    const backgroundProgressStorageKey = 'dopagakiGardenBackgroundProgress';
     const saveTable = 'dopagaki_player_saves';
     const howToDialog = document.getElementById('how-to-dialog');
     const continueLink = document.getElementById('continue-link');
@@ -28,6 +29,31 @@
 
     function setAccountMessage(message) {
         accountNote.textContent = message;
+    }
+
+    function syncBackgroundProgress(progress) {
+        if (progress
+            && Number.isInteger(progress.completedHarvests)
+            && progress.completedHarvests >= 0
+            && ['normal', 'garden', 'tropical'].includes(progress.selectedBackground)
+            && typeof progress.tropicalUnlocked === 'boolean') {
+            localStorage.setItem(backgroundProgressStorageKey, JSON.stringify(progress));
+        } else {
+            localStorage.removeItem(backgroundProgressStorageKey);
+        }
+    }
+
+    function readBackgroundProgress() {
+        const storedProgress = localStorage.getItem(backgroundProgressStorageKey);
+        if (!storedProgress) return null;
+
+        try {
+            return JSON.parse(storedProgress);
+        } catch (error) {
+            console.error('背景進捗を読み込めませんでした。', error);
+            localStorage.removeItem(backgroundProgressStorageKey);
+            return null;
+        }
     }
 
     function setAuthEnabled(enabled) {
@@ -117,6 +143,9 @@
             if (saveRow && saveRow.save_data && typeof saveRow.save_data.bgmEnabled === 'boolean') {
                 localStorage.setItem(bgmStorageKey, saveRow.save_data.bgmEnabled ? 'on' : 'off');
             }
+            syncBackgroundProgress(saveRow && saveRow.save_data
+                ? saveRow.save_data.backgroundProgress
+                : null);
             if (saveRow && saveRow.save_data && Object.keys(saveRow.save_data).length > 0) {
                 localStorage.setItem(progressStorageKey, JSON.stringify(saveRow.save_data));
                 updateContinueLink(saveRow.save_data);
@@ -158,6 +187,7 @@
 
             alert(`ID「${id}」を作成しました！`);
             localStorage.removeItem(progressStorageKey);
+            localStorage.removeItem(backgroundProgressStorageKey);
             await checkAuthAndLoadSave();
             closeAccountPanel();
         } catch (error) {
@@ -198,6 +228,7 @@
             if (error) throw error;
 
             localStorage.removeItem(progressStorageKey);
+            localStorage.removeItem(backgroundProgressStorageKey);
             await checkAuthAndLoadSave();
         } catch (error) {
             console.error('ログアウトできませんでした。', error);
@@ -221,7 +252,10 @@
 
         event.preventDefault();
         const enabled = localStorage.getItem(bgmStorageKey) !== 'off';
-        const cleared = await window.clearCloudSave({ bgmEnabled: enabled });
+        const cleared = await window.clearCloudSave({
+            bgmEnabled: enabled,
+            backgroundProgress: readBackgroundProgress()
+        });
         if (!cleared) {
             alert('クラウドの前回セーブを消去できませんでした。ネット接続を確認してください。');
         }

@@ -23,7 +23,7 @@ const SHOP_ITEMS = [
     {
         id:'super_fertilizer', category:'tool',
         name:'スーパー栄養剤', emoji:SUPER_FERTILIZER_ICON,
-        price:150, levelReq:1,
+        price:150, levelReq:5,
         desc:'3秒間、成長速度が4倍になります',
         onBuy(){ superFertilizerCount++; showNotification('✨ スーパー栄養剤を購入しました！','success'); }
     },
@@ -177,8 +177,18 @@ let canChooseSeed = true;
 const PROFILE_STORAGE_KEY = 'gardenGameProfile';
 const PROGRESS_STORAGE_KEY = 'gardenGameProgress';
 const BGM_STORAGE_KEY = 'dopagakiGardenGameBgm';
+const BACKGROUND_PROGRESS_STORAGE_KEY = 'dopagakiGardenBackgroundProgress';
+const GARDEN_BACKGROUND_HARVEST_TARGET = 50;
+const GARDEN_BACKGROUNDS = {
+    normal: { name:'通常', image:'image/haikei.png' },
+    garden: { name:'田園', image:'image/haikei3.png' },
+    tropical: { name:'トロピカル', image:'image/haikei1.png' }
+};
 const bgmAudio = document.getElementById('bgm-audio');
 let bgmEnabled = localStorage.getItem(BGM_STORAGE_KEY) !== 'off';
+let completedGardenHarvests = 0;
+let selectedGardenBackground = 'normal';
+let tropicalBackgroundUnlocked = false;
 const defaultProfile = { nickname:'プレイヤー', avatar:'👤', photo:'' };
 let profile = loadProfile();
 let profileDraft = { ...profile };
@@ -242,7 +252,7 @@ function toggleBgm(){
     }
     saveProgress();
     if (tutorialActive && typeof window.queueCloudSave === 'function') {
-        window.queueCloudSave({ bgmEnabled });
+        window.queueCloudSave({ bgmEnabled, backgroundProgress: getGardenBackgroundProgress() });
     }
 }
 
@@ -271,6 +281,8 @@ function isValidProgress(progress){
         && typeof progress.waterMissionClaimed === 'boolean'
         && typeof progress.itemMissionClaimed === 'boolean'
         && (progress.bgmEnabled === undefined || typeof progress.bgmEnabled === 'boolean')
+        && (progress.backgroundProgress === undefined
+            || isValidGardenBackgroundProgress(progress.backgroundProgress))
         && validSeedInventory
         && isInRange(progress.water, 0, 100)
         && isInRange(progress.growth, 0, 1000)
@@ -278,7 +290,7 @@ function isValidProgress(progress){
         && isInRange(progress.fertilizerCount, 0, Number.MAX_SAFE_INTEGER)
         && (progress.superFertilizerCount === undefined
             || isInRange(progress.superFertilizerCount, 0, Number.MAX_SAFE_INTEGER))
-        && isInRange(progress.fertilizerTimer, 0, FERTILIZER_EFFECT_SECONDS)
+        && isInRange(progress.fertilizerTimer, 0, 30)
         && (progress.fertilizerPower === undefined
             || ([0, 2, 4].includes(progress.fertilizerPower)
                 && ((progress.fertilizerTimer === 0) === (progress.fertilizerPower === 0))))
@@ -293,12 +305,128 @@ function isValidProgress(progress){
         && ['plant', 'water', 'growing', 'harvest'].includes(progress.tutorialStep);
 }
 
+function getGardenBackgroundProgress(){
+    return {
+        completedHarvests: completedGardenHarvests,
+        selectedBackground: selectedGardenBackground,
+        tropicalUnlocked: tropicalBackgroundUnlocked
+    };
+}
+
+function isValidGardenBackgroundProgress(progress){
+    return progress
+        && Number.isInteger(progress.completedHarvests)
+        && progress.completedHarvests >= 0
+        && Object.prototype.hasOwnProperty.call(GARDEN_BACKGROUNDS, progress.selectedBackground)
+        && typeof progress.tropicalUnlocked === 'boolean';
+}
+
+function restoreGardenBackgroundProgress(progress){
+    if (!isValidGardenBackgroundProgress(progress)) return false;
+
+    completedGardenHarvests = progress.completedHarvests;
+    tropicalBackgroundUnlocked = progress.tropicalUnlocked || playerLevel >= 50;
+    selectedGardenBackground = progress.selectedBackground;
+    if (selectedGardenBackground === 'garden' && completedGardenHarvests < GARDEN_BACKGROUND_HARVEST_TARGET) {
+        selectedGardenBackground = 'normal';
+    } else if (selectedGardenBackground === 'tropical' && !tropicalBackgroundUnlocked) {
+        selectedGardenBackground = 'normal';
+    }
+    return true;
+}
+
+function loadGardenBackgroundProgress(){
+    const storedProgress = localStorage.getItem(BACKGROUND_PROGRESS_STORAGE_KEY);
+    if (!storedProgress) return;
+
+    try {
+        const progress = JSON.parse(storedProgress);
+        if (!restoreGardenBackgroundProgress(progress)) {
+            throw new Error('背景進捗データの形式が正しくありません。');
+        }
+    } catch (error) {
+        console.error('背景進捗を読み込めませんでした。', error);
+        localStorage.removeItem(BACKGROUND_PROGRESS_STORAGE_KEY);
+    }
+}
+
+function saveGardenBackgroundProgress(){
+    try {
+        localStorage.setItem(
+            BACKGROUND_PROGRESS_STORAGE_KEY,
+            JSON.stringify(getGardenBackgroundProgress())
+        );
+    } catch (error) {
+        console.error('背景進捗を保存できませんでした。', error);
+        showNotification('⚠️ 背景の解放状況を保存できませんでした', 'warning');
+    }
+}
+
+function applyGardenBackground(){
+    const gameContainer = document.getElementById('game-container');
+    const background = GARDEN_BACKGROUNDS[selectedGardenBackground];
+    if (!gameContainer || !background) return;
+
+    Object.keys(GARDEN_BACKGROUNDS).forEach(id => {
+        gameContainer.classList.toggle('background-' + id, id === selectedGardenBackground);
+    });
+    gameContainer.style.backgroundImage = 'url("' + background.image + '")';
+}
+
+function renderGardenBackgroundSettings(){
+    const progressLabel = document.getElementById('background-progress');
+    const choiceList = document.getElementById('background-choice-list');
+    if (!progressLabel || !choiceList) return;
+
+    progressLabel.textContent = '対象植物の収穫：'
+        + Math.min(completedGardenHarvests, GARDEN_BACKGROUND_HARVEST_TARGET)
+        + ' / ' + GARDEN_BACKGROUND_HARVEST_TARGET
+        + (completedGardenHarvests >= GARDEN_BACKGROUND_HARVEST_TARGET ? '（田園背景 解放済み）' : '');
+
+    choiceList.innerHTML = Object.keys(GARDEN_BACKGROUNDS).map(id => {
+        const background = GARDEN_BACKGROUNDS[id];
+        const locked = id === 'garden'
+            ? completedGardenHarvests < GARDEN_BACKGROUND_HARVEST_TARGET
+            : id === 'tropical' && !tropicalBackgroundUnlocked;
+        const unlockHint = id === 'garden'
+            ? '（通常4種を50回収穫で解放）'
+            : id === 'tropical' ? '（Lv.50で解放）' : '';
+        return '<button class="background-choice" type="button"'
+            + ' onclick="selectGardenBackground(\'' + id + '\')"'
+            + ' aria-pressed="' + String(selectedGardenBackground === id) + '"'
+            + (locked ? ' disabled' : '') + '>'
+            + (selectedGardenBackground === id ? '✅ ' : '')
+            + background.name + unlockHint
+            + '</button>';
+    }).join('');
+}
+
+function selectGardenBackground(backgroundId){
+    const isUnlocked = backgroundId === 'normal'
+        || (backgroundId === 'garden' && completedGardenHarvests >= GARDEN_BACKGROUND_HARVEST_TARGET)
+        || (backgroundId === 'tropical' && tropicalBackgroundUnlocked);
+    if (!isUnlocked || !Object.prototype.hasOwnProperty.call(GARDEN_BACKGROUNDS, backgroundId)) {
+        showNotification('🔒 この背景はまだ解放されていません', 'warning');
+        return;
+    }
+
+    selectedGardenBackground = backgroundId;
+    applyGardenBackground();
+    saveGardenBackgroundProgress();
+    renderGardenBackgroundSettings();
+    updateUI();
+}
+
+function getTropicalGrowthMultiplier(){
+    return selectedGardenBackground === 'tropical' && currentPlantId === 'pineapple' ? 1.5 : 1;
+}
+
 function saveProgress(){
     if (tutorialActive) return;
     if (gameEnded) {
         localStorage.removeItem(PROGRESS_STORAGE_KEY);
         if (typeof window.queueCloudSave === 'function') {
-            window.queueCloudSave({ bgmEnabled });
+            window.queueCloudSave({ bgmEnabled, backgroundProgress: getGardenBackgroundProgress() });
         }
         return;
     }
@@ -330,7 +458,8 @@ function saveProgress(){
         seedInventory,
         currentPlantId,
         canChooseSeed,
-        bgmEnabled
+        bgmEnabled,
+        backgroundProgress: getGardenBackgroundProgress()
     };
 
     try {
@@ -391,6 +520,9 @@ function restoreProgress(){
     seedInventory = { tomato:0, blueberry:0, kumquat:0, hime_apple:0, pineapple:0, ...progress.seedInventory };
     currentPlantId = progress.currentPlantId;
     canChooseSeed = progress.canChooseSeed;
+    restoreGardenBackgroundProgress(progress.backgroundProgress);
+    if (playerLevel >= 50) tropicalBackgroundUnlocked = true;
+    saveGardenBackgroundProgress();
     if (typeof progress.bgmEnabled === 'boolean') {
         bgmEnabled = progress.bgmEnabled;
         localStorage.setItem(BGM_STORAGE_KEY, bgmEnabled ? 'on' : 'off');
@@ -565,7 +697,10 @@ async function returnToTitleScreen(){
     if (tutorialActive || gameEnded) {
         localStorage.removeItem(PROGRESS_STORAGE_KEY);
         if (typeof window.clearCloudSave === 'function') {
-            await window.clearCloudSave({ bgmEnabled });
+            await window.clearCloudSave({
+                bgmEnabled,
+                backgroundProgress: getGardenBackgroundProgress()
+            });
         }
     }
     else saveProgress();
@@ -622,6 +757,8 @@ function updateWaterStatusMsg(pct){
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 function updateUI(){
     document.getElementById('game-container').classList.toggle('tutorial-active', tutorialActive);
+    const statusPanel = document.querySelector('.status-panel');
+    if (statusPanel) statusPanel.hidden = canChooseSeed;
 
     const waterPercent = Math.min(100, Math.max(0, water));
     const growthPercent = Math.min(100, Math.max(0, growth / 10));
@@ -684,9 +821,17 @@ function updateUI(){
     // バフバッジ
     const bb = document.getElementById('buff-badge');
     if (bb) {
+        const activeBuffs = [];
         if (fertilizerTimer > 0) {
+            activeBuffs.push('🔥' + fertilizerPower + '倍中(' + fertilizerTimer + '秒)');
+        }
+        if (!canChooseSeed && gameActive && stage !== FRUITING_STAGE && stage !== '枯死'
+            && getTropicalGrowthMultiplier() > 1) {
+            activeBuffs.push('🏝️ トロピカル1.5倍');
+        }
+        if (activeBuffs.length > 0) {
             bb.style.display = 'inline-block';
-            bb.innerText = '🔥' + fertilizerPower + '倍中(' + fertilizerTimer + '秒)';
+            bb.innerText = activeBuffs.join(' + ');
         } else {
             bb.style.display = 'none';
         }
@@ -746,6 +891,9 @@ function updateUI(){
             : '';
         img.src = plantImages[stage];
     }
+    const isSeedVisual = stage === '種' || (stage === '枯死' && growth < 200);
+    img.classList.toggle('is-grown', !isSeedVisual);
+    img.classList.toggle('is-pineapple', currentPlantId === 'pineapple' && !isSeedVisual);
 
     // ボタン生成
     const lz=document.getElementById('action-left-zone');
@@ -819,11 +967,20 @@ function gainExp(amt){
     if (tutorialActive) return;
 
     playerExp += amt;
+    const wasTropicalBackgroundUnlocked = tropicalBackgroundUnlocked;
     while (playerExp >= expNeeded) {
         playerExp -= expNeeded;
         playerLevel++;
         showNotification('🎉 レベルアップ！Lv.' + playerLevel + ' になりました！', 'success');
         renderShop(); // レベルアップ時にショップ表示を更新
+    }
+    if (playerLevel >= 50 && !tropicalBackgroundUnlocked) {
+        tropicalBackgroundUnlocked = true;
+    }
+    if (!wasTropicalBackgroundUnlocked && tropicalBackgroundUnlocked) {
+        saveGardenBackgroundProgress();
+        renderGardenBackgroundSettings();
+        showNotification('🏝️ トロピカル背景が解放されました！', 'success');
     }
     updateUI();
 }
@@ -961,6 +1118,14 @@ function harvestPlant(){
     const plantType = PLANT_TYPES[currentPlantId];
     coins += plantType.reward;
     showNotification('🧺 ' + plantType.name + 'を収穫して' + plantType.reward + 'コインGET！', 'success');
+    if (['tomato', 'blueberry', 'kumquat', 'hime_apple'].includes(currentPlantId)) {
+        completedGardenHarvests++;
+        if (completedGardenHarvests === GARDEN_BACKGROUND_HARVEST_TARGET) {
+            showNotification('🌻 田園背景が解放されました！', 'success');
+        }
+        saveGardenBackgroundProgress();
+        renderGardenBackgroundSettings();
+    }
     gainExp(60);
     resetGame();
     canChooseSeed = true;
@@ -1037,7 +1202,10 @@ function showGameOver(message){
     gameEnded = true;
     localStorage.removeItem(PROGRESS_STORAGE_KEY);
     if (typeof window.clearCloudSave === 'function') {
-        window.clearCloudSave({ bgmEnabled });
+        window.clearCloudSave({
+            bgmEnabled,
+            backgroundProgress: getGardenBackgroundProgress()
+        });
     }
     closeShop();
     const resultScreen = document.getElementById('result-screen');
@@ -1189,6 +1357,7 @@ function gameTick(){
         ? 0
         : water <= 0 ? plantType.growthPerSecond / 3 : plantType.growthPerSecond;
     if (fertilizerTimer > 0) growthAmount *= fertilizerPower;
+    growthAmount *= getTropicalGrowthMultiplier();
     const previousStage = stage;
     growth += growthAmount;
     if (growth >= 1000 - 1e-9) growth = 1000;
@@ -1286,8 +1455,15 @@ function buyItem(id){
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 renderProfileHUD();
 bindProfileEvents();
+loadGardenBackgroundProgress();
 const continueRequested = new URLSearchParams(window.location.search).get('mode') === 'continue';
 const progressRestored = restoreProgress();
+if (playerLevel >= 50 && !tropicalBackgroundUnlocked) {
+    tropicalBackgroundUnlocked = true;
+}
+applyGardenBackground();
+saveGardenBackgroundProgress();
+renderGardenBackgroundSettings();
 updateBgmToggle();
 const bgmToggle = document.getElementById('bgm-toggle');
 if (bgmToggle) bgmToggle.addEventListener('click', toggleBgm);
