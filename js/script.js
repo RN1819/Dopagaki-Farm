@@ -1102,13 +1102,9 @@ async function giveWater(){
         || (tutorialActive && tutorialStep !== 'water' && tutorialStep !== 'growing')
         || (!gameActive && !(tutorialActive && tutorialStep === 'water'))) return;
 
+    let secureAction;
     if (water < 100) {
-        const secureResult = await performSecureAction('water');
-        if (secureResult.authenticated && secureResult.error) return;
-        if (secureResult.authenticated) {
-            notifySecureMissionReward('water', secureResult.data);
-        }
-
+        secureAction = performSecureAction('water');
         const previousWater = water;
         water += 15;
         if (water > 100) water = 100;
@@ -1124,14 +1120,23 @@ async function giveWater(){
             tutorialStep = 'growing';
             tutorialSecondsRemaining = TUTORIAL_DURATION_SECONDS;
             gameActive = true;
-        } else if (!tutorialActive && !secureResult.authenticated) {
-            if (missionWaterCount < 3) missionWaterCount++;
-            checkMissions();
         }
     } else {
         showNotification('❌ 水は満タンです！', 'warning');
     }
     updateUI();
+    if (!secureAction) return;
+
+    const secureResult = await secureAction;
+    if (secureResult.authenticated) {
+        if (!secureResult.error) {
+            notifySecureMissionReward('water', secureResult.data);
+        }
+    } else if (!tutorialActive) {
+        if (missionWaterCount < 3) missionWaterCount++;
+        checkMissions();
+        updateUI();
+    }
 }
 async function useFertilizer(isSuperFertilizer){
     if (tutorialActive) return;

@@ -696,10 +696,6 @@ begin
         if not v_economy.tutorial_reward_claimed then
             null;
         else
-            if v_economy.last_water_at is not null
-                and v_now < v_economy.last_water_at + interval '500 milliseconds' then
-                raise exception '水やりは少し待ってから行ってください。' using errcode = '22023';
-            end if;
             update public.dopagaki_player_economy
                set mission_water_count = least(3, mission_water_count + 1),
                    last_water_at = v_now,
