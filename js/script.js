@@ -1343,25 +1343,32 @@ function continueAfterResult(){
     resultScreen.setAttribute('aria-hidden', 'true');
 }
 
-function restartFromMidpoint(){
+async function restartFromMidpoint(){
+    const secureResult = await performSecureAction('restart_from_midpoint');
+    if (secureResult.authenticated && secureResult.error) return;
+
     gameEnded = false;
     gameStarted = true;
     tutorialActive = false;
     tutorialStep = 'plant';
     tutorialSecondsRemaining = TUTORIAL_DURATION_SECONDS;
-    coins = 20;
-    fertilizerCount = 0;
-    superFertilizerCount = 0;
     fertilizerTimer = 0;
     fertilizerPower = 0;
     fertilizerCooldown = 0;
-    playerLevel = 0;
-    playerExp = 0;
-    missionWaterCount = 0;
-    missionItemCount = 0;
-    waterMissionClaimed = false;
-    itemMissionClaimed = false;
-    seedInventory = { tomato:0, blueberry:0, kumquat:0, hime_apple:0, pineapple:0 };
+    if (!secureResult.authenticated) {
+        coins = 20;
+        fertilizerCount = 0;
+        superFertilizerCount = 0;
+        playerLevel = 0;
+        playerExp = 0;
+        missionWaterCount = 0;
+        missionItemCount = 0;
+        waterMissionClaimed = false;
+        itemMissionClaimed = false;
+        seedInventory = { tomato:0, blueberry:0, kumquat:0, hime_apple:0, pineapple:0 };
+    } else {
+        showNotification('🪙 1回限りの復帰ボーナスとして20コインを受け取りました。', 'success');
+    }
     currentPlantId = 'tomato';
     canChooseSeed = true;
     resetGame();

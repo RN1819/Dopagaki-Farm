@@ -13,6 +13,7 @@ create table if not exists public.dopagaki_player_economy (
     growth_exp_awarded integer not null default 0 check (growth_exp_awarded >= 0),
     last_growth_xp_at timestamptz,
     tutorial_reward_claimed boolean not null default false,
+    recovery_reset_used boolean not null default false,
     mission_water_count integer not null default 0 check (mission_water_count between 0 and 3),
     mission_item_count integer not null default 0 check (mission_item_count between 0 and 1),
     water_mission_claimed boolean not null default false,
@@ -22,6 +23,9 @@ create table if not exists public.dopagaki_player_economy (
     updated_at timestamptz not null default now(),
     constraint active_plant_has_start_time check ((active_plant is null) = (planted_at is null))
 );
+
+alter table public.dopagaki_player_economy
+    add column if not exists recovery_reset_used boolean not null default false;
 
 create table if not exists public.dopagaki_economy_action_receipts (
     user_id uuid not null references auth.users (id) on delete cascade,
@@ -215,6 +219,7 @@ as $$
         'currentPlantId', coalesce(e.active_plant, 'tomato'),
         'canChooseSeed', e.active_plant is null,
         'tutorialRewardClaimed', e.tutorial_reward_claimed,
+        'recoveryResetUsed', e.recovery_reset_used,
         'missionWaterCount', e.mission_water_count,
         'missionItemCount', e.mission_item_count,
         'waterMissionClaimed', e.water_mission_claimed,
@@ -453,7 +458,7 @@ begin
         raise exception 'ログインが必要です。' using errcode = '28000';
     end if;
     if p_action is null or p_action not in (
-        'buy_item', 'plant_seed', 'abandon_plant', 'harvest',
+        'buy_item', 'plant_seed', 'abandon_plant', 'harvest', 'restart_from_midpoint',
         'tutorial_reward', 'water', 'use_fertilizer', 'treat_root_rot'
     ) then
         raise exception '許可されていない操作です。' using errcode = '22023';
@@ -488,7 +493,45 @@ begin
      for update;
     v_now := clock_timestamp();
 
-    if p_action = 'buy_item' then
+    if p_action = 'restart_from_midpoint' then
+        if v_economy.recovery_reset_used then
+            raise exception 'やり直し救済は1アカウントにつき1回までです。' using errcode = '22023';
+        end if;
+        if v_economy.coins >= 20
+            or coalesce((v_economy.seed_inventory ->> 'tomato')::integer, 0) > 0
+            or coalesce((v_economy.seed_inventory ->> 'blueberry')::integer, 0) > 0
+            or coalesce((v_economy.seed_inventory ->> 'kumquat')::integer, 0) > 0
+            or coalesce((v_economy.seed_inventory ->> 'hime_apple')::integer, 0) > 0
+            or coalesce((v_economy.seed_inventory ->> 'pineapple')::integer, 0) > 0 then
+            raise exception 'まだやり直し救済が必要な状態ではありません。' using errcode = '22023';
+        end if;
+
+        update public.dopagaki_player_economy
+           set coins = 20,
+               player_exp = 0,
+               player_level = 0,
+               seed_inventory = '{"tomato":0,"blueberry":0,"kumquat":0,"hime_apple":0,"pineapple":0}'::jsonb,
+               fertilizer_count = 0,
+               super_fertilizer_count = 0,
+               active_plant = null,
+               planted_at = null,
+               planted_tropical = false,
+               growth_credit_seconds = 0,
+               growth_exp_awarded = 0,
+               last_growth_xp_at = null,
+               tutorial_reward_claimed = true,
+               recovery_reset_used = true,
+               mission_water_count = 0,
+               mission_item_count = 0,
+               water_mission_claimed = false,
+               item_mission_claimed = false,
+               last_water_at = null,
+               last_fertilizer_at = null,
+               updated_at = v_now
+         where user_id = v_user_id;
+        v_reward_coins := 20 - v_economy.coins;
+
+    elsif p_action = 'buy_item' then
         select item.price, item.level_required
           into v_price, v_level_required
           from (values
