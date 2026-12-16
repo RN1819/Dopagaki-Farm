@@ -193,6 +193,86 @@ const defaultProfile = { nickname:'プレイヤー', avatar:'👤', photo:'' };
 let profile = loadProfile();
 let profileDraft = { ...profile };
 let progressSaveWarningShown = false;
+let secureEconomyEnabled = false;
+let secureEconomyInitialization = Promise.resolve({ authenticated:false });
+
+function applySecureEconomy(economy){
+    if (!economy
+        || !Number.isSafeInteger(economy.coins)
+        || !Number.isSafeInteger(economy.playerExp)
+        || !Number.isSafeInteger(economy.playerLevel)
+        || !economy.seedInventory
+        || !Number.isSafeInteger(economy.fertilizerCount)
+        || !Number.isSafeInteger(economy.superFertilizerCount)) {
+        throw new Error('サーバーから受け取った経済データが正しくありません。');
+    }
+
+    const previousLevel = playerLevel;
+    coins = economy.coins;
+    playerExp = economy.playerExp;
+    playerLevel = economy.playerLevel;
+    seedInventory = { ...economy.seedInventory };
+    fertilizerCount = economy.fertilizerCount;
+    superFertilizerCount = economy.superFertilizerCount;
+    missionWaterCount = economy.missionWaterCount;
+    missionItemCount = economy.missionItemCount;
+    waterMissionClaimed = economy.waterMissionClaimed;
+    itemMissionClaimed = economy.itemMissionClaimed;
+    if (typeof economy.currentPlantId === 'string'
+        && Object.prototype.hasOwnProperty.call(PLANT_TYPES, economy.currentPlantId)) {
+        currentPlantId = economy.currentPlantId;
+    }
+    if (typeof economy.canChooseSeed === 'boolean') {
+        canChooseSeed = economy.canChooseSeed;
+    }
+    if (economy.tutorialRewardClaimed === true) tutorialActive = false;
+
+    const coinBalance = '🪙 ' + coins;
+    const coinDisplay = document.getElementById('coin-display');
+    const shopCoinDisplay = document.getElementById('shop-coin-display');
+    const itemDisplay = document.getElementById('item-display');
+    const levelDisplay = document.getElementById('player-level');
+    if (coinDisplay) coinDisplay.innerText = coinBalance;
+    if (shopCoinDisplay) shopCoinDisplay.innerText = coinBalance;
+    if (itemDisplay) {
+        itemDisplay.innerText = '🧪 ' + fertilizerCount + '個 / ✨ ' + superFertilizerCount + '個';
+    }
+    if (levelDisplay) levelDisplay.innerText = 'Lv.' + playerLevel;
+
+    if (previousLevel !== playerLevel) renderShop();
+}
+
+window.applySecureEconomy = applySecureEconomy;
+
+async function performSecureAction(action, value, option){
+    const initialization = await secureEconomyInitialization;
+    if (!window.dopagakiSecureEconomy) return { authenticated:false };
+    if (initialization.authenticated && initialization.error) {
+        return { authenticated:true, error:initialization.error };
+    }
+
+    try {
+        return await window.dopagakiSecureEconomy.action(action, value, option);
+    } catch (error) {
+        console.error('サーバー側でゲーム操作を確認できませんでした。', error);
+        showNotification(
+            error && error.message
+                ? '⚠️ ' + error.message
+                : '⚠️ サーバーに接続できません。操作は保存されませんでした。',
+            'warning'
+        );
+        return { authenticated:secureEconomyEnabled, error };
+    }
+}
+
+function notifySecureMissionReward(action, data){
+    if (!data || data.rewardCoins <= 0) return;
+    const missionName = action === 'water' ? '水やりミッション' : '肥料ミッション';
+    showNotification(
+        '🎁 ' + missionName + '達成！+' + data.rewardCoins + 'コイン / +' + data.rewardExp + 'EXP',
+        'success'
+    );
+}
 
 function loadProfile(){
     try {
@@ -964,7 +1044,7 @@ function updateUI(){
 //  経験値・レベルアップ
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 function gainExp(amt){
-    if (tutorialActive) return;
+    if (tutorialActive || secureEconomyEnabled) return;
 
     playerExp += amt;
     const wasTropicalBackgroundUnlocked = tropicalBackgroundUnlocked;
@@ -989,7 +1069,7 @@ function gainExp(amt){
 //  ミッション
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 function checkMissions(){
-    if (tutorialActive) return;
+    if (tutorialActive || secureEconomyEnabled) return;
 
     if (missionWaterCount === 3 && !waterMissionClaimed) {
         coins += 30;
@@ -1017,12 +1097,18 @@ function checkMissions(){
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //  アクション
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-function giveWater(){
+async function giveWater(){
     if (stage === FRUITING_STAGE || stage === '枯死'
         || (tutorialActive && tutorialStep !== 'water' && tutorialStep !== 'growing')
         || (!gameActive && !(tutorialActive && tutorialStep === 'water'))) return;
 
     if (water < 100) {
+        const secureResult = await performSecureAction('water');
+        if (secureResult.authenticated && secureResult.error) return;
+        if (secureResult.authenticated) {
+            notifySecureMissionReward('water', secureResult.data);
+        }
+
         const previousWater = water;
         water += 15;
         if (water > 100) water = 100;
@@ -1038,7 +1124,7 @@ function giveWater(){
             tutorialStep = 'growing';
             tutorialSecondsRemaining = TUTORIAL_DURATION_SECONDS;
             gameActive = true;
-        } else if (!tutorialActive) {
+        } else if (!tutorialActive && !secureResult.authenticated) {
             if (missionWaterCount < 3) missionWaterCount++;
             checkMissions();
         }
@@ -1047,7 +1133,7 @@ function giveWater(){
     }
     updateUI();
 }
-function useFertilizer(isSuperFertilizer){
+async function useFertilizer(isSuperFertilizer){
     if (tutorialActive) return;
     if (!gameActive || canChooseSeed || stage === FRUITING_STAGE || stage === '枯死') return;
 
@@ -1059,20 +1145,31 @@ function useFertilizer(isSuperFertilizer){
 
     const inventoryCount = isSuperFertilizer ? superFertilizerCount : fertilizerCount;
     if (inventoryCount > 0) {
+        const secureResult = await performSecureAction(
+            'use_fertilizer',
+            isSuperFertilizer ? 'super_fertilizer' : 'fertilizer'
+        );
+        if (secureResult.authenticated && secureResult.error) return;
+        if (secureResult.authenticated) {
+            notifySecureMissionReward('use_fertilizer', secureResult.data);
+        }
+
         if (isSuperFertilizer) {
-            superFertilizerCount--;
+            if (!secureResult.authenticated) superFertilizerCount--;
             fertilizerTimer = SUPER_FERTILIZER_EFFECT_SECONDS;
             fertilizerPower = 4;
             showNotification('✨ スーパー栄養剤を使用！3秒間成長4倍！', 'success');
         } else {
-            fertilizerCount--;
+            if (!secureResult.authenticated) fertilizerCount--;
             fertilizerTimer = FERTILIZER_EFFECT_SECONDS;
             fertilizerPower = 2;
             showNotification('🧪 肥料を使用！5秒間成長2倍！', 'success');
         }
         fertilizerCooldown = 10;
-        if (missionItemCount < 1) missionItemCount++;
-        checkMissions();
+        if (!secureResult.authenticated) {
+            if (missionItemCount < 1) missionItemCount++;
+            checkMissions();
+        }
     } else {
         showNotification(
             isSuperFertilizer ? '❌ スーパー栄養剤がありません！' : '❌ 肥料がありません！',
@@ -1084,11 +1181,13 @@ function useFertilizer(isSuperFertilizer){
 function useSuperFertilizer(){
     useFertilizer(true);
 }
-function treatRootRot(){
+async function treatRootRot(){
     if (!rootRot) return;
 
     if (coins >= 30) {
-        coins -= 30;
+        const secureResult = await performSecureAction('treat_root_rot');
+        if (secureResult.authenticated && secureResult.error) return;
+        if (!secureResult.authenticated) coins -= 30;
         rootRot = false;
         rootRotSeverity = 0;
         growth = Math.max(0, growth - 50);
@@ -1099,10 +1198,12 @@ function treatRootRot(){
         showNotification('❌ コインが足りません！(30コイン必要)', 'warning');
     }
 }
-function harvestPlant(){
+async function harvestPlant(){
     if (tutorialActive) {
         if (tutorialStep !== 'harvest' || stage !== FRUITING_STAGE) return;
-        coins += 20;
+        const secureResult = await performSecureAction('tutorial_reward');
+        if (secureResult.authenticated && secureResult.error) return;
+        if (!secureResult.authenticated) coins += 20;
         tutorialActive = false;
         resetGame();
         canChooseSeed = true;
@@ -1115,10 +1216,16 @@ function harvestPlant(){
         return;
     }
 
-    const plantType = PLANT_TYPES[currentPlantId];
-    coins += plantType.reward;
-    showNotification('🧺 ' + plantType.name + 'を収穫して' + plantType.reward + 'コインGET！', 'success');
-    if (['tomato', 'blueberry', 'kumquat', 'hime_apple'].includes(currentPlantId)) {
+    const harvestedPlantId = currentPlantId;
+    const plantType = PLANT_TYPES[harvestedPlantId];
+    const secureResult = await performSecureAction('harvest');
+    if (secureResult.authenticated && secureResult.error) return;
+    const reward = secureResult.authenticated
+        ? secureResult.data.rewardCoins
+        : plantType.reward;
+    if (!secureResult.authenticated) coins += plantType.reward;
+    showNotification('🧺 ' + plantType.name + 'を収穫して' + reward + 'コインGET！', 'success');
+    if (['tomato', 'blueberry', 'kumquat', 'hime_apple'].includes(harvestedPlantId)) {
         completedGardenHarvests++;
         if (completedGardenHarvests === GARDEN_BACKGROUND_HARVEST_TARGET) {
             showNotification('🌻 田園背景が解放されました！', 'success');
@@ -1126,7 +1233,7 @@ function harvestPlant(){
         saveGardenBackgroundProgress();
         renderGardenBackgroundSettings();
     }
-    gainExp(60);
+    if (!secureResult.authenticated) gainExp(60);
     resetGame();
     canChooseSeed = true;
     updateUI();
@@ -1144,7 +1251,7 @@ function resetGame(){
     rootRotSeverity = 0;
     updateUI();
 }
-function plantSeed(seedId){
+async function plantSeed(seedId){
     if (tutorialActive && (tutorialStep !== 'plant' || seedId !== 'tomato')) {
         showNotification('❌ チュートリアルではトマトの種を植えてください', 'warning');
         return;
@@ -1153,7 +1260,13 @@ function plantSeed(seedId){
         showNotification('❌ その種はありません！', 'warning');
         return;
     }
-    seedInventory[seedId]--;
+    const secureResult = await performSecureAction(
+        'plant_seed',
+        seedId,
+        selectedGardenBackground === 'tropical'
+    );
+    if (secureResult.authenticated && secureResult.error) return;
+    if (!secureResult.authenticated) seedInventory[seedId]--;
     currentPlantId = seedId;
     canChooseSeed = false;
     resetGame();
@@ -1164,7 +1277,9 @@ function plantSeed(seedId){
     }
     showNotification('🌱 ' + PLANT_TYPES[seedId].name + 'を植えました！', 'success');
 }
-function replantPlant(){
+async function replantPlant(){
+    const secureResult = await performSecureAction('abandon_plant');
+    if (secureResult.authenticated && secureResult.error) return;
     canChooseSeed = true;
     resetGame();
     canChooseSeed = true;
@@ -1361,7 +1476,7 @@ function gameTick(){
     const previousStage = stage;
     growth += growthAmount;
     if (growth >= 1000 - 1e-9) growth = 1000;
-    if (!rootRot) gainExp(2);
+    if (!rootRot && !secureEconomyEnabled) gainExp(2);
 
     if (growth >= 1000) {
         stage = FRUITING_STAGE;
@@ -1429,7 +1544,7 @@ function shopItemHTML(item){
     </div>`;
 }
 
-function buyItem(id){
+async function buyItem(id){
     const item = SHOP_ITEMS.find(shopItem => shopItem.id === id);
     if (!item) return;
     if (playerLevel < item.levelReq) {
@@ -1441,8 +1556,14 @@ function buyItem(id){
         return;
     }
 
-    coins -= item.price;
-    item.onBuy();
+    const secureResult = await performSecureAction('buy_item', id);
+    if (secureResult.authenticated && secureResult.error) return;
+    if (!secureResult.authenticated) {
+        coins -= item.price;
+        item.onBuy();
+    } else {
+        showNotification('✅ ' + item.name + 'を購入しました！', 'success');
+    }
     renderShop();
     updateUI();
     if (gameStarted && canChooseSeed && !canContinueGame()) {
@@ -1472,6 +1593,26 @@ document.addEventListener('keydown', startBgmAfterInteraction);
 if (continueRequested && !progressRestored) {
     showNotification('保存データが見つからないため、最初から開始します。', 'warning');
 }
-setInterval(gameTick, 1000);
 updateUI();
 window.addEventListener('pagehide', saveProgress);
+secureEconomyInitialization = window.dopagakiSecureEconomy
+    ? window.dopagakiSecureEconomy.initialize()
+        .then(result => {
+            secureEconomyEnabled = result.authenticated;
+            updateUI();
+            return result;
+        })
+        .catch(error => {
+            secureEconomyEnabled = error.authenticated === true;
+            console.error('サーバー側経済保護を初期化できませんでした。', error);
+            if (secureEconomyEnabled) {
+                showNotification(
+                    '⚠️ サーバー側経済保護を初期化できません。ネット接続またはSupabaseのSQL設定を確認してください。',
+                    'warning'
+                );
+            }
+            updateUI();
+            return { authenticated:secureEconomyEnabled, error };
+        })
+    : Promise.resolve({ authenticated:false });
+secureEconomyInitialization.then(() => setInterval(gameTick, 1000));

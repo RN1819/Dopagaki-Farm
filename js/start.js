@@ -2,7 +2,6 @@
     const progressStorageKey = 'gardenGameProgress';
     const bgmStorageKey = 'dopagakiGardenGameBgm';
     const backgroundProgressStorageKey = 'dopagakiGardenBackgroundProgress';
-    const saveTable = 'dopagaki_player_saves';
     const howToDialog = document.getElementById('how-to-dialog');
     const continueLink = document.getElementById('continue-link');
     const authForm = document.getElementById('auth-form');
@@ -133,29 +132,27 @@
             currentPlayerName.textContent = (user.email || '').replace('@game.local', '');
             accountOpenButton.textContent = '👤 アカウント';
 
-            const { data: saveRow, error: saveError } = await supabaseClient
-                .from(saveTable)
-                .select('save_data')
-                .eq('user_id', user.id)
-                .maybeSingle();
-            if (saveError) throw saveError;
+            const { data: gameData, error: gameDataError } = await supabaseClient
+                .rpc('dopagaki_get_game_data');
+            if (gameDataError) throw gameDataError;
 
-            if (saveRow && saveRow.save_data && typeof saveRow.save_data.bgmEnabled === 'boolean') {
-                localStorage.setItem(bgmStorageKey, saveRow.save_data.bgmEnabled ? 'on' : 'off');
+            const saveData = gameData && gameData.saveData;
+            if (saveData && typeof saveData.bgmEnabled === 'boolean') {
+                localStorage.setItem(bgmStorageKey, saveData.bgmEnabled ? 'on' : 'off');
             }
-            syncBackgroundProgress(saveRow && saveRow.save_data
-                ? saveRow.save_data.backgroundProgress
-                : null);
-            if (saveRow && saveRow.save_data && Object.keys(saveRow.save_data).length > 0) {
-                localStorage.setItem(progressStorageKey, JSON.stringify(saveRow.save_data));
-                updateContinueLink(saveRow.save_data);
+            syncBackgroundProgress(saveData ? saveData.backgroundProgress : null);
+            if (saveData && saveData.version === 1 && saveData.tutorialActive === false) {
+                localStorage.setItem(progressStorageKey, JSON.stringify(saveData));
+                updateContinueLink(saveData);
             } else {
+                localStorage.removeItem(progressStorageKey);
                 updateContinueLink(null);
             }
         } catch (error) {
             console.error('アカウントまたはクラウドセーブを読み込めませんでした。', error);
-            setAccountMessage('Supabaseに接続できません。設定・テーブル・RLSを確認してください。');
-            loadLocalSave();
+            setAccountMessage('経済保護のSQL設定が必要です。SUPABASE_SETUP.mdの手順を確認してください。');
+            localStorage.removeItem(progressStorageKey);
+            updateContinueLink(null);
         }
     }
 
@@ -176,14 +173,9 @@
                 return;
             }
 
-            const { error: saveError } = await supabaseClient
-                .from(saveTable)
-                .upsert({
-                    user_id: data.user.id,
-                    player_name: id,
-                    save_data: {}
-                }, { onConflict: 'user_id' });
-            if (saveError) throw saveError;
+            const { error: gameDataError } = await supabaseClient
+                .rpc('dopagaki_get_game_data');
+            if (gameDataError) throw gameDataError;
 
             alert(`ID「${id}」を作成しました！`);
             localStorage.removeItem(progressStorageKey);
@@ -258,6 +250,7 @@
         });
         if (!cleared) {
             alert('クラウドの前回セーブを消去できませんでした。ネット接続を確認してください。');
+            return;
         }
         window.location.href = href;
     });
