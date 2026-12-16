@@ -412,6 +412,7 @@ begin
            growth_credit_seconds = 0,
            growth_exp_awarded = 0,
            last_growth_xp_at = null,
+           last_water_at = null,
            updated_at = clock_timestamp()
      where user_id = v_user_id;
 
@@ -519,13 +520,13 @@ begin
                growth_credit_seconds = 0,
                growth_exp_awarded = 0,
                last_growth_xp_at = null,
+               last_water_at = null,
                tutorial_reward_claimed = true,
                recovery_reset_used = true,
                mission_water_count = 0,
                mission_item_count = 0,
                water_mission_claimed = false,
                item_mission_claimed = false,
-               last_water_at = null,
                last_fertilizer_at = null,
                updated_at = v_now
          where user_id = v_user_id;
@@ -611,6 +612,7 @@ begin
                growth_credit_seconds = 0,
                growth_exp_awarded = 0,
                last_growth_xp_at = v_now,
+               last_water_at = null,
                last_fertilizer_at = null,
                updated_at = v_now
          where user_id = v_user_id;
@@ -628,6 +630,7 @@ begin
                growth_credit_seconds = 0,
                growth_exp_awarded = 0,
                last_growth_xp_at = null,
+               last_water_at = null,
                updated_at = v_now
          where user_id = v_user_id;
 
@@ -661,6 +664,7 @@ begin
                growth_credit_seconds = 0,
                growth_exp_awarded = 0,
                last_growth_xp_at = null,
+               last_water_at = null,
                updated_at = v_now
          where user_id = v_user_id;
         v_reward_exp := 60;
@@ -690,7 +694,7 @@ begin
             null;
         else
             if v_economy.last_water_at is not null
-                and v_now < v_economy.last_water_at + interval '15 seconds' then
+                and v_now < v_economy.last_water_at + interval '500 milliseconds' then
                 raise exception '水やりは少し待ってから行ってください。' using errcode = '22023';
             end if;
             update public.dopagaki_player_economy
