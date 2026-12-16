@@ -14,6 +14,7 @@ create table if not exists public.dopagaki_player_economy (
     last_growth_xp_at timestamptz,
     tutorial_reward_claimed boolean not null default false,
     recovery_reset_used boolean not null default false,
+    water_bug_compensation_used boolean not null default false,
     mission_water_count integer not null default 0 check (mission_water_count between 0 and 3),
     mission_item_count integer not null default 0 check (mission_item_count between 0 and 1),
     water_mission_claimed boolean not null default false,
@@ -26,6 +27,8 @@ create table if not exists public.dopagaki_player_economy (
 
 alter table public.dopagaki_player_economy
     add column if not exists recovery_reset_used boolean not null default false;
+alter table public.dopagaki_player_economy
+    add column if not exists water_bug_compensation_used boolean not null default false;
 
 create table if not exists public.dopagaki_economy_action_receipts (
     user_id uuid not null references auth.users (id) on delete cascade,
