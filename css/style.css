@@ -508,16 +508,35 @@ button {
     left:50%;
     transform:translateX(-50%);
     text-align:center;
-    width:240px;
+    width:min(300px, 80vw);
     z-index:10
 }
+.plant-stage-area::after {
+    content:"";
+    display:none;
+    position:absolute;
+    left:50%;
+    bottom:0;
+    transform:translateX(-50%);
+    width:72%;
+    height:34px;
+    border-radius:50%;
+    background:linear-gradient(180deg,#9a643b,#684126);
+    box-shadow:inset 0 4px 5px rgba(255,220,160,.2), 0 3px 4px rgba(0,0,0,.18);
+    z-index:0
+}
+.plant-stage-area.is-unplanted::after {
+    display:block
+}
 #plant-visual {
-    width:210px;
-    height:260px;
+    width:250px;
+    height:300px;
     object-fit:contain;
     object-position:center bottom;
     display:block;
     margin:0 auto;
+    position:relative;
+    z-index:1;
     transition:filter 0.3s ease, transform 0.3s ease
 }
 #plant-visual.is-grown {
@@ -762,6 +781,21 @@ button {
     justify-content:space-between;
     align-items:center
 }
+.moisture-range-label {
+    color:#347a3d;
+    font-size:10px;
+    white-space:nowrap
+}
+.moisture-zone-legend {
+    display:flex;
+    align-items:center;
+    gap:6px;
+    white-space:nowrap
+}
+.moisture-risk-label {
+    color:#b83232;
+    font-size:10px
+}
 .meter-bar-bg {
     background:#e0e0e0;
     border-radius:10px;
@@ -772,6 +806,38 @@ button {
     height:100%;
     width:0%;
     transition:width 0.3s linear
+}
+.moisture-bar-bg {
+    position:relative
+}
+.moisture-bar-bg #water-fill {
+    position:relative;
+    z-index:1
+}
+.moisture-target-zone {
+    position:absolute;
+    top:0;
+    bottom:0;
+    left:20%;
+    width:60%;
+    box-sizing:border-box;
+    border-left:1px solid rgba(46,125,50,.8);
+    border-right:1px solid rgba(46,125,50,.8);
+    background:rgba(76,175,80,.28);
+    pointer-events:none;
+    z-index:2
+}
+.moisture-risk-zone {
+    position:absolute;
+    top:0;
+    right:0;
+    bottom:0;
+    width:20%;
+    box-sizing:border-box;
+    border-left:1px solid rgba(183,28,28,.8);
+    background:rgba(229,57,53,.3);
+    pointer-events:none;
+    z-index:2
 }
 #water-fill {
     background:linear-gradient(90deg,#66b3ff,#3399ff)
@@ -1374,8 +1440,8 @@ button.btn-water {
         font-size:10px
     }
     #plant-visual {
-        width:min(230px, 62vw);
-        height:260px
+        width:min(270px, 72vw);
+        height:300px
     }
     .plant-stage-area {
         bottom:43%
@@ -1436,7 +1502,47 @@ button.btn-water {
     text-align:center
 }
 .game-screen-icon {
+    position:relative;
+    display:inline-block;
     font-size:48px
+}
+.harvest-reward-pop {
+    position:absolute;
+    top:-4px;
+    left:calc(100% + 8px);
+    color:#e79b12;
+    font-size:18px;
+    font-weight:bold;
+    white-space:nowrap;
+    opacity:0;
+    transform:translateY(8px) scale(.8)
+}
+#result-screen.harvest-result .game-screen-icon {
+    animation:harvestBounce .65s ease-out
+}
+#result-screen.harvest-result .harvest-reward-pop {
+    animation:harvestRewardPop .9s .12s ease-out both
+}
+@keyframes harvestBounce {
+    0% { transform:scale(.75) rotate(-12deg) }
+    55% { transform:scale(1.18) rotate(5deg) }
+    100% { transform:scale(1) rotate(0) }
+}
+@keyframes harvestRewardPop {
+    0% { opacity:0; transform:translateY(8px) scale(.8) }
+    25% { opacity:1; transform:translateY(-5px) scale(1.08) }
+    75% { opacity:1; transform:translateY(-12px) scale(1) }
+    100% { opacity:0; transform:translateY(-18px) scale(.95) }
+}
+@media(prefers-reduced-motion:reduce) {
+    #result-screen.harvest-result .game-screen-icon,
+    #result-screen.harvest-result .harvest-reward-pop {
+        animation:none
+    }
+    #result-screen.harvest-result .harvest-reward-pop {
+        opacity:1;
+        transform:none
+    }
 }
 .game-screen-card h1 {
     margin:10px 0;

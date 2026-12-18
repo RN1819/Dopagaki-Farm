@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
 <meta name="theme-color" content="#b3e3fa">
-<title>ボクの家庭菜園ゲーム</title>
-<link rel="stylesheet" href="css/style.css">
+<title>ぼくの家庭菜園</title>
+<link rel="stylesheet" href="css/style.css?v=20261218-moisture-risk-zone">
 <link rel="icon" type="image/x-icon" href="image/icon/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="image/icon/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="image/icon/apple-touch-icon.png">
@@ -22,7 +22,7 @@
             <div class="level-badge" id="player-level">Lv.0</div>
             <div class="exp-container"><div id="exp-fill" class="exp-bar-fill"></div></div>
         </div>
-        <div class="game-title">(仮)家庭菜園ゲーム</div>
+        <div class="game-title">ぼくの家庭菜園</div>
         <div class="resource-hud">
             <div class="top-hud"><span id="item-display">🧪 0個</span></div>
             <div class="top-hud"><span id="coin-display">🪙 0</span></div>
@@ -53,7 +53,7 @@
                 <span>ⓘ このゲームについて</span><span class="settings-arrow">›</span>
             </button>
             <div id="about-section" class="settings-detail" hidden>
-                家庭菜園ゲーム v4
+                ぼくの家庭菜園 v4
             </div>
             <button class="settings-option" id="bgm-toggle" type="button" aria-pressed="true">
                 <span>🎵 BGM</span><span id="bgm-toggle-status" class="settings-toggle-status">ON</span>
@@ -79,7 +79,7 @@
     <div class="mission-panel">
         <h4>📋 今日のやること</h4>
         <div class="mission-item" id="mission-water">💧 水やり (0 / 3)</div>
-        <div class="mission-item" id="mission-item">🧪 栄養剤 (0 / 1)</div>
+        <div class="mission-item" id="mission-item" hidden>🧪 栄養剤 (0 / 1)</div>
     </div>
 
     <!-- 植物エリア -->
@@ -97,8 +97,16 @@
         <div class="meter-container">
             <div class="meter-label">
                 <span>水分量 (<span id="water-text-percent">30%</span>)</span>
+                <span class="moisture-zone-legend">
+                    <span class="moisture-range-label">適正 20〜80%</span>
+                    <span class="moisture-risk-label">注意 80%超</span>
+                </span>
             </div>
-            <div class="meter-bar-bg"><div id="water-fill" class="meter-bar-fill" style="width:30%"></div></div>
+            <div class="meter-bar-bg moisture-bar-bg">
+                <div id="water-fill" class="meter-bar-fill" style="width:30%"></div>
+                <span class="moisture-target-zone" aria-hidden="true"></span>
+                <span class="moisture-risk-zone" aria-hidden="true"></span>
+            </div>
             <div id="water-status-msg"></div>
         </div>
 
@@ -142,7 +150,10 @@
 
 <div id="result-screen" class="game-screen-overlay" role="dialog" aria-modal="true" aria-labelledby="result-screen-title" aria-hidden="true">
     <div class="game-screen-card">
-        <div class="game-screen-icon" aria-hidden="true">🌿</div>
+        <div class="game-screen-icon" aria-hidden="true">
+            <span id="result-screen-icon">🌿</span>
+            <span class="harvest-reward-pop" id="harvest-reward-pop"></span>
+        </div>
         <h1 id="result-screen-title"></h1>
         <p id="result-screen-message"></p>
         <button id="result-screen-button" class="game-screen-button" onclick="continueAfterResult()">続ける</button>
@@ -210,6 +221,6 @@
 <script src="js/supabase-config.js"></script>
 <script src="js/supabase-client.js"></script>
 <script src="js/cloud-save.js?v=20261216-25ef6cf"></script>
-<script src="js/script.js?v=20261216-instant-water"></script>
+<script src="js/script.js?v=20261218-moisture-risk-zone"></script>
 </body>
 </html>

@@ -752,15 +752,38 @@ function bindProfileEvents(){
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //  通知
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const activeNotifications = new Map();
+
+function resetNotificationTimeout(key, notification){
+    clearTimeout(notification.timeout);
+    notification.timeout = setTimeout(() => {
+        if (activeNotifications.get(key) !== notification) return;
+        activeNotifications.delete(key);
+        notification.element.remove();
+    }, 1600);
+}
+
 function showNotification(msg, type){
     const container = document.getElementById('notification-container');
     if (!container) return;
+
+    const key = JSON.stringify([type, msg]);
+    const existing = activeNotifications.get(key);
+    if (existing) {
+        existing.element.classList.remove('toast-notification');
+        void existing.element.offsetWidth;
+        existing.element.classList.add('toast-notification');
+        resetNotificationTimeout(key, existing);
+        return;
+    }
 
     const toast = document.createElement('div');
     toast.className = 'toast-notification toast-' + type;
     toast.innerText = msg;
     container.appendChild(toast);
-    setTimeout(() => toast.remove(), 1600);
+    const notification = { element:toast, timeout:null };
+    activeNotifications.set(key, notification);
+    resetNotificationTimeout(key, notification);
 }
 
 function toggleSettings(){
@@ -942,6 +965,7 @@ function updateUI(){
     }
     const mi=document.getElementById('mission-item');
     if (mi) {
+        mi.hidden = playerLevel < 1;
         if (missionItemCount >= 1) {
             mi.innerText = '✅ 栄養剤達成！(+50枚)';
             mi.className = 'mission-item mission-success';
@@ -953,8 +977,12 @@ function updateUI(){
 
     // 植物画像
     const img = document.getElementById('plant-visual');
+    const plantStageArea = img.parentElement;
+    if (plantStageArea) plantStageArea.classList.toggle('is-unplanted', canChooseSeed);
     const plantImages = STAGE_IMAGES[plantType.image];
-    img.style.visibility = tutorialActive && tutorialStep === 'plant' ? 'hidden' : 'visible';
+    img.style.visibility = canChooseSeed || (tutorialActive && tutorialStep === 'plant')
+        ? 'hidden'
+        : 'visible';
     if (stage === '枯死') {
         if (growth < 200) {
             img.src = plantImages['種'];
@@ -1242,7 +1270,12 @@ async function harvestPlant(){
     resetGame();
     canChooseSeed = true;
     updateUI();
-    showRoundResult('収穫成功！', plantType.name + 'を収穫して' + plantType.reward + 'コインを獲得しました。');
+    showRoundResult(
+        '収穫成功！',
+        plantType.name + 'を収穫して' + reward + 'コインを獲得しました。',
+        undefined,
+        reward
+    );
 }
 function resetGame(){
     water = 30;
@@ -1301,7 +1334,7 @@ function canContinueGame(){
     return hasSeeds || canBuySeeds;
 }
 
-function showRoundResult(title, message, buttonLabel){
+function showRoundResult(title, message, buttonLabel, harvestReward){
     if (!canContinueGame()) {
         showGameOver(message + ' 次の種を買うコインがなく、続けられません。');
         return;
@@ -1310,6 +1343,11 @@ function showRoundResult(title, message, buttonLabel){
     const resultScreen = document.getElementById('result-screen');
     document.getElementById('result-screen-title').textContent = title;
     document.getElementById('result-screen-message').textContent = message;
+    const isHarvest = Number.isFinite(harvestReward);
+    resultScreen.classList.toggle('harvest-result', isHarvest);
+    document.getElementById('result-screen-icon').textContent = isHarvest ? '🧺' : '🌿';
+    document.getElementById('harvest-reward-pop').textContent =
+        isHarvest ? '+' + harvestReward + ' 🪙' : '';
     const resultButton = document.getElementById('result-screen-button');
     resultButton.textContent = buttonLabel || '続ける';
     resultButton.hidden = false;
@@ -1329,6 +1367,9 @@ function showGameOver(message){
     }
     closeShop();
     const resultScreen = document.getElementById('result-screen');
+    resultScreen.classList.remove('harvest-result');
+    document.getElementById('result-screen-icon').textContent = '🌿';
+    document.getElementById('harvest-reward-pop').textContent = '';
     document.getElementById('result-screen-title').textContent = 'ゲームオーバー';
     document.getElementById('result-screen-message').textContent = message;
     document.getElementById('result-screen-button').hidden = true;
