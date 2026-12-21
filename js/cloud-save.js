@@ -96,7 +96,11 @@
     window.queueCloudSave = function (progress) {
         if (!supabaseClient) return;
 
-        pendingProgress = JSON.parse(JSON.stringify(progress));
+        pendingProgress = Object.assign(
+            {},
+            pendingProgress || {},
+            JSON.parse(JSON.stringify(progress))
+        );
         if (saveTimer !== null || saveInProgress) return;
 
         saveTimer = setTimeout(flushCloudSave, cloudSaveInterval);

@@ -422,7 +422,8 @@ begin
     update public.dopagaki_player_saves
        set save_data = jsonb_strip_nulls(jsonb_build_object(
                'bgmEnabled', v_settings -> 'bgmEnabled',
-               'backgroundProgress', v_settings -> 'backgroundProgress'
+               'backgroundProgress', v_settings -> 'backgroundProgress',
+               'profile', v_settings -> 'profile'
            )),
            updated_at = clock_timestamp()
      where user_id = v_user_id;

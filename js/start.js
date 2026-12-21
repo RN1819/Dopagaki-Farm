@@ -1,5 +1,6 @@
 (function () {
     const progressStorageKey = 'gardenGameProgress';
+    const profileStorageKey = 'gardenGameProfile';
     const bgmStorageKey = 'dopagakiGardenGameBgm';
     const backgroundProgressStorageKey = 'dopagakiGardenBackgroundProgress';
     const howToDialog = document.getElementById('how-to-dialog');
@@ -39,6 +40,36 @@
             localStorage.setItem(backgroundProgressStorageKey, JSON.stringify(progress));
         } else {
             localStorage.removeItem(backgroundProgressStorageKey);
+        }
+    }
+
+    function syncProfile(profile) {
+        if (!profile
+            || typeof profile.nickname !== 'string'
+            || typeof profile.avatar !== 'string'
+            || (profile.photo !== undefined && typeof profile.photo !== 'string')) {
+            return;
+        }
+        try {
+            localStorage.setItem(profileStorageKey, JSON.stringify({
+                nickname: profile.nickname,
+                avatar: profile.avatar,
+                photo: profile.photo || ''
+            }));
+        } catch (error) {
+            console.error('クラウドプロフィールを端末に保存できませんでした。', error);
+            setAccountMessage('プロフィールをこの端末に保存できませんでした。');
+        }
+    }
+
+    function readLocalProfile() {
+        const storedProfile = localStorage.getItem(profileStorageKey);
+        if (!storedProfile) return null;
+        try {
+            return JSON.parse(storedProfile);
+        } catch (error) {
+            console.error('端末のプロフィールを読み込めませんでした。', error);
+            return null;
         }
     }
 
@@ -137,6 +168,7 @@
             if (gameDataError) throw gameDataError;
 
             const saveData = gameData && gameData.saveData;
+            if (saveData && saveData.profile) syncProfile(saveData.profile);
             if (saveData && typeof saveData.bgmEnabled === 'boolean') {
                 localStorage.setItem(bgmStorageKey, saveData.bgmEnabled ? 'on' : 'off');
             }
@@ -246,7 +278,8 @@
         const enabled = localStorage.getItem(bgmStorageKey) !== 'off';
         const cleared = await window.clearCloudSave({
             bgmEnabled: enabled,
-            backgroundProgress: readBackgroundProgress()
+            backgroundProgress: readBackgroundProgress(),
+            profile: readLocalProfile()
         });
         if (!cleared) {
             alert('クラウドの前回セーブを消去できませんでした。ネット接続を確認してください。');

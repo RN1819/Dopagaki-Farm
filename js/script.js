@@ -179,6 +179,8 @@ const PROGRESS_STORAGE_KEY = 'gardenGameProgress';
 const BGM_STORAGE_KEY = 'dopagakiGardenGameBgm';
 const BACKGROUND_PROGRESS_STORAGE_KEY = 'dopagakiGardenBackgroundProgress';
 const GARDEN_BACKGROUND_HARVEST_TARGET = 50;
+const PROFILE_PHOTO_MAX_FILE_SIZE = 10 * 1024 * 1024;
+const PROFILE_PHOTO_MAX_DIMENSION = 384;
 const GARDEN_BACKGROUNDS = {
     normal: { name:'通常', image:'image/haikei.png' },
     garden: { name:'田園', image:'image/haikei3.png' },
@@ -278,15 +280,50 @@ function loadProfile(){
     try {
         const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
         if (!saved) return { ...defaultProfile };
-        const parsed = JSON.parse(saved);
-        return {
-            nickname: parsed.nickname || defaultProfile.nickname,
-            avatar: parsed.avatar || defaultProfile.avatar,
-            photo: parsed.photo || ''
-        };
+        return normalizeProfile(JSON.parse(saved));
     } catch (error) {
+        console.error('プロフィールを読み込めませんでした。', error);
         return { ...defaultProfile };
     }
+}
+
+function normalizeProfile(value){
+    if (!value || typeof value !== 'object') return { ...defaultProfile };
+    const photo = typeof value.photo === 'string'
+        && value.photo.startsWith('data:image/')
+        && value.photo.length <= PROFILE_PHOTO_MAX_FILE_SIZE
+        ? value.photo
+        : '';
+    return {
+        nickname: typeof value.nickname === 'string' && value.nickname.trim()
+            ? value.nickname.trim().slice(0, 10)
+            : defaultProfile.nickname,
+        avatar: typeof value.avatar === 'string' && value.avatar
+            ? value.avatar
+            : defaultProfile.avatar,
+        photo
+    };
+}
+
+function isValidProfile(value){
+    return value
+        && typeof value === 'object'
+        && typeof value.nickname === 'string'
+        && typeof value.avatar === 'string'
+        && (typeof value.photo === 'string' || value.photo === undefined);
+}
+
+function applyCloudProfile(value){
+    if (!isValidProfile(value)) return false;
+    profile = normalizeProfile(value);
+    profileDraft = { ...profile };
+    try {
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    } catch (error) {
+        console.error('クラウドプロフィールを端末に保存できませんでした。', error);
+    }
+    renderProfileHUD();
+    return true;
 }
 
 function updateBgmToggle(){
@@ -337,7 +374,15 @@ function toggleBgm(){
 }
 
 function saveProfile(){
-    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    try {
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    } catch (error) {
+        console.error('プロフィールを端末に保存できませんでした。', error);
+        showNotification('⚠️ プロフィールを端末に保存できませんでした', 'warning');
+    }
+    if (typeof window.queueCloudSave === 'function') {
+        window.queueCloudSave({ profile });
+    }
 }
 
 function isValidProgress(progress){
@@ -506,7 +551,11 @@ function saveProgress(){
     if (gameEnded) {
         localStorage.removeItem(PROGRESS_STORAGE_KEY);
         if (typeof window.queueCloudSave === 'function') {
-            window.queueCloudSave({ bgmEnabled, backgroundProgress: getGardenBackgroundProgress() });
+            window.queueCloudSave({
+                bgmEnabled,
+                backgroundProgress: getGardenBackgroundProgress(),
+                profile
+            });
         }
         return;
     }
@@ -539,7 +588,8 @@ function saveProgress(){
         currentPlantId,
         canChooseSeed,
         bgmEnabled,
-        backgroundProgress: getGardenBackgroundProgress()
+        backgroundProgress: getGardenBackgroundProgress(),
+        profile
     };
 
     try {
@@ -715,11 +765,50 @@ function bindProfileEvents(){
                 showNotification('⚠️ 画像ファイルを選択してください', 'warning');
                 return;
             }
+            if (file.size > PROFILE_PHOTO_MAX_FILE_SIZE) {
+                showNotification('⚠️ 画像は10MB以下のものを選択してください', 'warning');
+                photoInput.value = '';
+                return;
+            }
             const reader = new FileReader();
-            reader.onload = function(loadEvent){
-                profileDraft.photo = loadEvent.target.result;
-                profileDraft.avatar = '👤';
-                renderProfileModal();
+            reader.onerror = function(){
+                showNotification('⚠️ 画像を読み込めませんでした', 'warning');
+                photoInput.value = '';
+            };
+            reader.onload = function(){
+                const image = new Image();
+                image.onerror = function(){
+                    showNotification('⚠️ この画像を表示できませんでした', 'warning');
+                    photoInput.value = '';
+                };
+                image.onload = function(){
+                    const scale = Math.min(
+                        1,
+                        PROFILE_PHOTO_MAX_DIMENSION / Math.max(image.naturalWidth, image.naturalHeight)
+                    );
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                    const context = canvas.getContext('2d');
+                    if (!context) {
+                        showNotification('⚠️ 画像を処理できませんでした', 'warning');
+                        photoInput.value = '';
+                        return;
+                    }
+                    context.fillStyle = '#fff';
+                    context.fillRect(0, 0, canvas.width, canvas.height);
+                    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                    try {
+                        profileDraft.photo = canvas.toDataURL('image/jpeg', 0.82);
+                        profileDraft.avatar = '👤';
+                        renderProfileModal();
+                    } catch (error) {
+                        console.error('プロフィール画像を変換できませんでした。', error);
+                        showNotification('⚠️ 画像を処理できませんでした', 'warning');
+                    }
+                    photoInput.value = '';
+                };
+                image.src = reader.result;
             };
             reader.readAsDataURL(file);
         });
@@ -1652,6 +1741,14 @@ secureEconomyInitialization = window.dopagakiSecureEconomy
     ? window.dopagakiSecureEconomy.initialize()
         .then(result => {
             secureEconomyEnabled = result.authenticated;
+            if (result.authenticated) {
+                const cloudProfile = result.data && result.data.saveData
+                    ? result.data.saveData.profile
+                    : null;
+                if (!applyCloudProfile(cloudProfile)) {
+                    window.queueCloudSave({ profile });
+                }
+            }
             updateUI();
             return result;
         })
